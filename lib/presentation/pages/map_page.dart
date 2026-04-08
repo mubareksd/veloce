@@ -36,7 +36,7 @@ class _MapPageState extends State<MapPage> {
   late final MapController _mapController;
   late final TextEditingController _searchController;
   Timer? _amenitySearchDebounce;
-  StreamSubscription<Position>? _speedSubscription;
+  StreamSubscription<Position>? _locationSubscription;
   String? _lastSearchKey;
   bool _isFetching = false;
   bool _isSpeedMoving = false;
@@ -55,7 +55,7 @@ class _MapPageState extends State<MapPage> {
     _mapController = MapController();
     _searchController = TextEditingController();
     unawaited(_initializePersistedState());
-    unawaited(_startSpeedometerIfAndroid());
+    unawaited(_startLocationTracking());
   }
 
   bool get _isAndroidRuntime =>
@@ -117,11 +117,7 @@ class _MapPageState extends State<MapPage> {
     return 0;
   }
 
-  Future<void> _startSpeedometerIfAndroid() async {
-    if (!_isAndroidRuntime) {
-      return;
-    }
-
+  Future<void> _startLocationTracking() async {
     final isServiceEnabled = await _locationService.isLocationServiceEnabled();
     if (!isServiceEnabled) {
       return;
@@ -137,7 +133,7 @@ class _MapPageState extends State<MapPage> {
       return;
     }
 
-    _speedSubscription =
+    _locationSubscription =
         Geolocator.getPositionStream(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.bestForNavigation,
@@ -148,10 +144,13 @@ class _MapPageState extends State<MapPage> {
             return;
           }
 
-          final speedKmh = _filteredSpeedKmh(position);
-
           setState(() {
-            _currentSpeedKmh = speedKmh;
+            _stateManager.setUserLocation(
+              LatLng(position.latitude, position.longitude),
+            );
+            if (_isAndroidRuntime) {
+              _currentSpeedKmh = _filteredSpeedKmh(position);
+            }
           });
         });
   }
@@ -685,7 +684,7 @@ class _MapPageState extends State<MapPage> {
   @override
   void dispose() {
     _amenitySearchDebounce?.cancel();
-    _speedSubscription?.cancel();
+    _locationSubscription?.cancel();
     _searchController.dispose();
     _mapController.dispose();
     super.dispose();
