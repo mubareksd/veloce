@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +68,7 @@ class _MapViewState extends State<_MapView> {
   int _stationarySampleCount = 0;
   double _currentZoom = MapConstants.defaultZoom;
   double _currentSpeedKmh = 0;
+  double _currentHeadingDegrees = 0;
   RouteResult? _activeRoute;
 
   @override
@@ -158,16 +160,23 @@ class _MapViewState extends State<_MapView> {
           ),
         ).listen((position) {
           if (!mounted) return;
+
+          final heading = position.heading;
+          final hasValidHeading = heading.isFinite && heading >= 0;
+
           context.read<MapBloc>().add(
             MapUserLocationUpdated(
               LatLng(position.latitude, position.longitude),
             ),
           );
-          if (_isAndroidRuntime) {
-            setState(() {
+          setState(() {
+            if (hasValidHeading) {
+              _currentHeadingDegrees = heading;
+            }
+            if (_isAndroidRuntime) {
               _currentSpeedKmh = _filteredSpeedKmh(position);
-            });
-          }
+            }
+          });
         });
   }
 
@@ -683,24 +692,29 @@ class _MapViewState extends State<_MapView> {
                         if (state.userLocation != null)
                           Marker(
                             point: state.userLocation!,
-                            width: 40,
-                            height: 40,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: context.colorScheme.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: context.colorScheme.surface,
-                                  width: 3,
+                            width: 52,
+                            height: 52,
+                            child: Transform.rotate(
+                              angle: _currentHeadingDegrees * (math.pi / 180),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(26),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: context.colorScheme.shadow
+                                          .withOpacity(0.35),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: context.colorScheme.primary
-                                        .withOpacity(0.3),
-                                    blurRadius: 8,
-                                    spreadRadius: 2,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(26),
+                                  child: Image.asset(
+                                    'assets/images/car.jpeg',
+                                    fit: BoxFit.cover,
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
