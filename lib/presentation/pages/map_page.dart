@@ -27,6 +27,10 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
+  static const double _movingEnterThresholdKmh = 2.0;
+  static const double _movingExitThresholdKmh = 1.0;
+  static const int _samplesToConfirmMoving = 3;
+  static const int _samplesToConfirmStationary = 3;
   late final MapStateManager _stateManager;
   late final LocationService _locationService;
   late final MapController _mapController;
@@ -35,6 +39,9 @@ class _MapPageState extends State<MapPage> {
   StreamSubscription<Position>? _speedSubscription;
   String? _lastSearchKey;
   bool _isFetching = false;
+  bool _isSpeedMoving = false;
+  int _movingSampleCount = 0;
+  int _stationarySampleCount = 0;
   double _currentZoom = MapConstants.defaultZoom;
   double _currentSpeedKmh = 0;
 
@@ -53,6 +60,62 @@ class _MapPageState extends State<MapPage> {
 
   bool get _isAndroidRuntime =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  double _filteredSpeedKmh(Position position) {
+    final speedMps = position.speed;
+    if (!speedMps.isFinite || speedMps <= 0) {
+      _movingSampleCount = 0;
+      _stationarySampleCount++;
+      if (_stationarySampleCount >= _samplesToConfirmStationary) {
+        _isSpeedMoving = false;
+      }
+      return 0;
+    }
+
+    final speedKmh = speedMps * 3.6;
+    final speedAccuracyMps = position.speedAccuracy;
+    final speedAccuracyKmh = speedAccuracyMps.isFinite
+        ? speedAccuracyMps * 3.6
+        : 0.0;
+    final hasReliableSpeed =
+        !speedAccuracyMps.isFinite || speedKmh > (speedAccuracyKmh * 0.75);
+    if (!hasReliableSpeed) {
+      _movingSampleCount = 0;
+      _stationarySampleCount++;
+      if (_stationarySampleCount >= _samplesToConfirmStationary) {
+        _isSpeedMoving = false;
+      }
+      return 0;
+    }
+
+    if (_isSpeedMoving) {
+      _movingSampleCount = 0;
+      if (speedKmh < _movingExitThresholdKmh) {
+        _stationarySampleCount++;
+        if (_stationarySampleCount >= _samplesToConfirmStationary) {
+          _isSpeedMoving = false;
+          return 0;
+        }
+      } else {
+        _stationarySampleCount = 0;
+      }
+
+      return speedKmh;
+    }
+
+    _stationarySampleCount = 0;
+    if (speedKmh >= _movingEnterThresholdKmh) {
+      _movingSampleCount++;
+      if (_movingSampleCount >= _samplesToConfirmMoving) {
+        _isSpeedMoving = true;
+        return speedKmh;
+      }
+    } else {
+      _movingSampleCount = 0;
+    }
+
+    return 0;
+  }
 
   Future<void> _startSpeedometerIfAndroid() async {
     if (!_isAndroidRuntime) {
@@ -85,10 +148,7 @@ class _MapPageState extends State<MapPage> {
             return;
           }
 
-          final speedMps = position.speed;
-          final speedKmh = speedMps.isFinite && speedMps > 0
-              ? speedMps * 3.6
-              : 0.0;
+          final speedKmh = _filteredSpeedKmh(position);
 
           setState(() {
             _currentSpeedKmh = speedKmh;
