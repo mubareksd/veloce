@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 import 'package:veloce/core/constants/map_constants.dart';
 import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/core/services/location_service.dart';
@@ -19,6 +20,7 @@ import 'package:veloce/domain/entities/amenity_search_bounds.dart';
 import 'package:veloce/presentation/bloc/map_bloc.dart';
 import 'package:veloce/presentation/bloc/map_event.dart';
 import 'package:veloce/presentation/bloc/map_state.dart';
+import 'package:veloce/presentation/utils/amenity_utils.dart';
 import 'package:veloce/presentation/utils/extensions.dart';
 import 'package:veloce/presentation/widgets/amenity_marker_widget.dart';
 import 'package:veloce/presentation/widgets/filter_dialog.dart';
@@ -331,6 +333,50 @@ class _MapViewState extends State<_MapView> {
     }
   }
 
+  void _showAmenityInfoDialog(AmenityMarker amenity, MapState state) {
+    final provider = amenity.provider;
+    final relatedAmenities = provider == null || provider.trim().isEmpty
+        ? <AmenityMarker>[amenity]
+        : state.amenities.where((item) => item.provider == provider).toList();
+
+    final providedKinds =
+        relatedAmenities
+            .map((item) => AmenityUtils.getDisplayName(item.type))
+            .toSet()
+            .toList()
+          ..sort();
+
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(amenity.name ?? provider ?? 'Amenity details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Provider: ${provider ?? 'Unknown'}'),
+            const SizedBox(height: 8),
+            Text('Type: ${AmenityUtils.getDisplayName(amenity.type)}'),
+            const SizedBox(height: 8),
+            Text(
+              'Location: ${amenity.location.latitude.toStringAsFixed(5)}, ${amenity.location.longitude.toStringAsFixed(5)}',
+            ),
+            const SizedBox(height: 12),
+            const Text('Provides:'),
+            const SizedBox(height: 6),
+            for (final kind in providedKinds) Text('- $kind'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(this.context.l10n.closeLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _handleSettingsDialog() {
     final isMobile = MediaQuery.of(context).size.width < 600;
     final isRTL = Directionality.of(context) == TextDirection.rtl;
@@ -463,7 +509,10 @@ class _MapViewState extends State<_MapView> {
           point: amenity.location,
           width: 32,
           height: 32,
-          child: AmenityMarkerWidget(amenity: amenity),
+          child: GestureDetector(
+            onTap: () => _showAmenityInfoDialog(amenity, state),
+            child: AmenityMarkerWidget(amenity: amenity),
+          ),
         );
       }
 
@@ -576,38 +625,40 @@ class _MapViewState extends State<_MapView> {
                     ),
                   ],
                 ),
-                Positioned(
-                  top: 20,
-                  left: 20,
-                  right: 400,
-                  child: Material(
-                    elevation: 4,
-                    borderRadius: BorderRadius.circular(10),
-                    child: TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: _searchAndMoveMap,
-                      decoration: InputDecoration(
-                        hintText: context.l10n.searchHint,
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: IconButton(
-                          onPressed: _searchController.clear,
-                          icon: const Icon(Icons.clear),
-                        ),
-                        filled: true,
-                        fillColor: context.colorScheme.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
+
+                if (ResponsiveBreakpoints.of(context).largerOrEqualTo(TABLET))
+                  Positioned(
+                    top: 20,
+                    left: 20,
+                    right: 400,
+                    child: Material(
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(10),
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _searchAndMoveMap,
+                        decoration: InputDecoration(
+                          hintText: context.l10n.searchHint,
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: IconButton(
+                            onPressed: _searchController.clear,
+                            icon: const Icon(Icons.clear),
+                          ),
+                          filled: true,
+                          fillColor: context.colorScheme.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
                 MapControlButtons(
                   onZoomIn: _handleZoomIn,
                   onZoomOut: _handleZoomOut,

@@ -6,6 +6,7 @@ class AmenityModel extends AmenityMarker {
     required super.location,
     required super.type,
     super.name,
+    super.provider,
   });
 
   factory AmenityModel.fromJson(Map<String, dynamic> json) {
@@ -19,12 +20,28 @@ class AmenityModel extends AmenityMarker {
     }
 
     final name = tags?['name'] as String? ?? tags?['name:en'] as String?;
+    final provider = _resolveProvider(tags);
 
     return AmenityModel(
       location: LatLng(lat.toDouble(), lon.toDouble()),
       type: type,
       name: name,
+      provider: provider,
     );
+  }
+
+  static String? _resolveProvider(Map<String, dynamic>? tags) {
+    final provider = tags?['brand'] as String?;
+    if (provider != null && provider.trim().isNotEmpty) {
+      return provider.trim();
+    }
+
+    final operator = tags?['operator'] as String?;
+    if (operator != null && operator.trim().isNotEmpty) {
+      return operator.trim();
+    }
+
+    return null;
   }
 
   static String? _resolveAmenityType(Map<String, dynamic>? tags) {
@@ -44,6 +61,10 @@ class AmenityModel extends AmenityMarker {
     return null;
   }
 
-  AmenityMarker toEntity() =>
-      AmenityMarker(location: location, type: type, name: name);
+  AmenityMarker toEntity() => AmenityMarker(
+    location: location,
+    type: type,
+    name: name,
+    provider: provider,
+  );
 }

@@ -9,8 +9,9 @@ class AmenityMarkerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = amenity.provider ?? 'Unknown provider';
     return Tooltip(
-      message: '${amenity.type}: ${amenity.name ?? "N/A"}',
+      message: '${amenity.type}: ${amenity.name ?? "N/A"}\n$provider',
       child: Container(
         decoration: BoxDecoration(
           color: AmenityUtils.getColorByType(amenity.type, context.colorScheme),
