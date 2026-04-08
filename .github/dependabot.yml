@@ -6,3 +6,10 @@ updates:
       interval: "daily"
       timezone: "Africa/Addis_Ababa"
       time: "08:30"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      timezone: "Africa/Addis_Ababa"
+      time: "08:30"
