@@ -7,7 +7,7 @@ environment:
   sdk: ^3.11.4
 
 dependencies:
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^1.0.9
   dio: ^5.9.2
   flutter:
     sdk: flutter
@@ -21,7 +21,7 @@ dependencies:
   responsive_framework: ^1.5.1
   get_it: ^9.2.1
   shared_preferences: ^2.5.5
-  flutter_bloc: ^9.0.0
+  flutter_bloc: ^9.1.1
   google_fonts: ^8.0.2
   flutter_svg: ^2.2.4
   flutter_carplay: ^1.2.11
@@ -45,3 +45,20 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
   generate: true
+
+melos:
+  useRootAsPackage: true
+  categories:
+    app:
+      - "."
+    packages:
+      - "packages/**"
+  command:
+    bootstrap:
+      environment:
+        sdk: ^3.11.4
+        flutter: ^3.41.6
+
+  ide:
+    intellij:
+      enabled: false
