@@ -1,0 +1,36 @@
+#!/bin/bash
+
+set -euo pipefail
+
+commit_file="${1:-.git/COMMIT_EDITMSG}"
+
+if [[ ! -f "$commit_file" ]]; then
+    echo "Error: Commit message file not found: $commit_file"
+    exit 1
+fi
+
+# Read only the first non-comment, non-empty line.
+commit_msg="$(grep -Ev '^\s*#' "$commit_file" | sed '/^\s*$/d' | head -n 1)"
+
+if [[ -z "$commit_msg" ]]; then
+    echo "Error: Empty commit message."
+    exit 1
+fi
+
+# Allow merge commits created by git.
+if [[ "$commit_msg" =~ ^Merge\  ]]; then
+    exit 0
+fi
+
+pattern='^(feat|fix|docs|style|refactor|test|chore|perf|build|ci|revert)(\([a-zA-Z0-9._/-]+\))?(!)?: .+'
+
+if ! [[ "$commit_msg" =~ $pattern ]]; then
+    echo "Error: Commit message must follow semantic format."
+    echo "Expected: type(scope): message"
+    echo "Allowed types: feat, fix, docs, style, refactor, test, chore, perf, build, ci, revert"
+    echo "Examples:"
+    echo "  feat(auth): add login page"
+    echo "  fix(ui): correct button alignment"
+    echo "  refactor!: remove legacy sync flow"
+    exit 1
+fi

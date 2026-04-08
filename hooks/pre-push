@@ -1,0 +1,35 @@
+#!/bin/bash
+
+set -euo pipefail
+
+run_flutter() {
+    if command -v fvm >/dev/null 2>&1; then
+        fvm flutter "$@"
+    else
+        flutter "$@"
+    fi
+}
+
+branch_name="$(git rev-parse --abbrev-ref HEAD)"
+
+pattern='^(chore|fix|feat|feature|bugfix|hotfix|release|docs|style|refactor|perf|test|build|ci|revert)/[a-zA-Z0-9-]+$|^(main|develop|staging)$'
+
+if ! [[ "$branch_name" =~ $pattern ]]; then
+    echo "Error: Invalid branch name format: $branch_name"
+    echo "Branch names must follow one of:"
+    echo "  feat/<name>, fix/<name>, chore/<name>, feature/<name>, bugfix/<name>, hotfix/<name>, release/<name>"
+    echo "  main, develop, staging"
+    exit 1
+fi
+
+# if [[ "${RUN_ANALYZE_ON_PUSH:-0}" == "1" ]]; then
+#     echo "RUN_ANALYZE_ON_PUSH=1 set. Running flutter analyze..."
+#     run_flutter analyze
+# fi
+
+# if [[ "${RUN_TESTS_ON_PUSH:-0}" == "1" ]]; then
+#     echo "RUN_TESTS_ON_PUSH=1 set. Running flutter test..."
+#     run_flutter test
+# fi
+
+echo "Pre-push checks passed."

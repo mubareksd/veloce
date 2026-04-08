@@ -1,0 +1,34 @@
+name: Semantic Pull Request Workflow
+
+on:
+  workflow_call:
+    inputs:
+      types:
+        required: false
+        type: string
+        default: ''
+      scopes:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  pull-requests: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ensure Pull Request Title Is Semantic
+        uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: ${{ inputs.types }}
+          scopes: ${{ inputs.scopes }}
+          validateSingleCommit: false
+          ignoreLabels: |
+            bot
+            ignore-semantic-pull-request
+          wip: false

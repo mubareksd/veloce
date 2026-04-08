@@ -1,0 +1,38 @@
+name: Pull Request
+
+on:
+  pull_request:
+    branches: [main, staging, develop]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semantic-pull-request:
+    uses: ./.github/workflows/semantic-pull-request.yml
+    with:
+      types: |
+        feat
+        fix
+        docs
+        style
+        refactor
+        perf
+        test
+        build
+        ci
+        chore
+        revert
+
+  spell-check:
+    uses: ./.github/workflows/spell-check.yml
+
+  flutter-package:
+    uses: ./.github/workflows/flutter-package.yml
+    secrets:
+      ssh_key: ${{ secrets.SSH_PRIVATE_KEY }}

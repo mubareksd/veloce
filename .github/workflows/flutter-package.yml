@@ -1,0 +1,132 @@
+name: Flutter Package Workflow
+
+on:
+  workflow_call:
+    inputs:
+      analyze_directories:
+        required: false
+        type: string
+        default: '.'
+      concurrency:
+        required: false
+        type: number
+        default: 4
+      coverage_excludes:
+        required: false
+        type: string
+        default: ''
+      flutter_channel:
+        required: false
+        type: string
+        default: 'stable'
+      flutter_version:
+        required: false
+        type: string
+        default: '3.41.6'
+      format_directories:
+        required: false
+        type: string
+        # default: 'lib test integration_test packages'
+        default: 'lib test packages'
+      format_line_length:
+        required: false
+        type: string
+      min_coverage:
+        required: false
+        type: number
+        default: 0
+      runs_on:
+        required: false
+        type: string
+        default: 'ubuntu-latest'
+      run_bloc_lint:
+        required: false
+        type: boolean
+        default: false
+      run_build_runner:
+        required: false
+        type: boolean
+        default: true
+      setup:
+        required: false
+        type: string
+        default: ''
+      working_directory:
+        required: false
+        type: string
+        default: '.'
+    secrets:
+      ssh_key:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    env:
+      SSH_KEY: ${{ secrets.ssh_key }}
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+
+    runs-on: ${{ inputs.runs_on }}
+
+    steps:
+      - name: Git Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ inputs.flutter_version }}
+          channel: ${{ inputs.flutter_channel }}
+          cache: true
+          cache-key: flutter-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('**/pubspec.lock') }}
+
+      - name: Set SSH Key
+        if: env.SSH_KEY != ''
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ env.SSH_KEY }}
+
+      - name: Install Dependencies
+        run: |
+          set -euo pipefail
+          dart pub global activate melos
+          melos bootstrap
+
+      - name: Run Setup
+        if: ${{ inputs.setup != '' }}
+        run: ${{ inputs.setup }}
+
+      - name: Run Build Runner
+        if: ${{ inputs.run_build_runner }}
+        run: |
+          set -euo pipefail
+          melos run build_runner
+
+      - name: Check Formatting
+        run: dart format ${{ inputs.format_line_length && format('--line-length {0}', inputs.format_line_length) || '' }} --output=none --set-exit-if-changed ${{ inputs.format_directories }}
+
+      - name: Analyze
+        run: flutter analyze ${{ inputs.analyze_directories }}
+
+      - name: Bloc Lint
+        if: ${{ inputs.run_bloc_lint }}
+        run: |
+          set -euo pipefail
+          dart pub global activate bloc_tools
+          bloc lint .
+
+      - name: Run Tests
+        run: flutter test --concurrency=${{ inputs.concurrency }} --coverage --test-randomize-ordering-seed random
+
+      - name: Check Code Coverage
+        if: ${{ inputs.min_coverage > 0 }}
+        uses: VeryGoodOpenSource/very_good_coverage@v3
+        with:
+          path: ${{ inputs.working_directory }}/coverage/lcov.info
+          exclude: ${{ inputs.coverage_excludes }}
+          min_coverage: ${{ inputs.min_coverage }}

@@ -1,0 +1,48 @@
+#!/bin/bash
+
+set -euo pipefail
+
+run_flutter() {
+	if command -v fvm >/dev/null 2>&1; then
+		fvm flutter "$@"
+	else
+		flutter "$@"
+	fi
+}
+
+echo "Checking staged files..."
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+if [[ -z "$staged_files" ]]; then
+	echo "No staged files. Skipping pre-commit checks."
+	exit 0
+fi
+
+staged_dart_files="$(echo "$staged_files" | grep -E '\.dart$' || true)"
+
+if [[ -n "$staged_dart_files" ]]; then
+	echo "Checking Dart formatting on staged files..."
+	echo "$staged_dart_files" | xargs dart format --output=none --set-exit-if-changed
+
+	# if [[ "${SKIP_ANALYZE:-0}" != "1" ]]; then
+	# 	echo "Running flutter analyze..."
+	# 	run_flutter analyze
+	# else
+	# 	echo "SKIP_ANALYZE=1 set. Skipping flutter analyze."
+	# fi
+fi
+
+if [[ -f ".github/cspell.json" ]] && command -v npx >/dev/null 2>&1; then
+	spell_target_files="$(echo "$staged_files" | grep -E '\.(md|txt|yaml|yml|json|dart)$' || true)"
+	if [[ -n "$spell_target_files" ]]; then
+		echo "Running cspell on staged text files..."
+		echo "$spell_target_files" | xargs npx cspell lint --config .github/cspell.json --no-progress --no-summary
+	fi
+fi
+
+# if [[ "${RUN_TESTS_IN_PRECOMMIT:-0}" == "1" ]]; then
+# 	echo "RUN_TESTS_IN_PRECOMMIT=1 set. Running tests..."
+# 	run_flutter test
+# fi
+
+echo "Pre-commit checks passed."
