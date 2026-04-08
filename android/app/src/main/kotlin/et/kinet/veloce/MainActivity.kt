@@ -1,4 +1,4 @@
-package com.example.veloce
+package et.kinet.veloce
 
 import io.flutter.embedding.android.FlutterActivity
 

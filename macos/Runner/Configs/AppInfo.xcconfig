@@ -8,7 +8,7 @@
 PRODUCT_NAME = veloce
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.veloce
+PRODUCT_BUNDLE_IDENTIFIER = et.kinet.veloce
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
