@@ -1,5 +1,5 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloctter_bloc.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/core/localizations/localizations.dart';

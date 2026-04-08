@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:responsive_framework/responsive_framework.dart';
@@ -12,11 +12,13 @@ import 'package:veloce/core/constants/map_constants.dart';
 import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/core/services/location_service.dart';
 import 'package:veloce/core/services/service_locator.dart';
+import 'package:veloce/domain/entities/amenity_marker.dart';
+import 'package:veloce/domain/entities/amenity_search_bounds.dart';
+import 'package:veloce/domain/entities/route_result.dart';
+import 'package:veloce/domain/repositories/routing_repository.dart';
 import 'package:veloce/presentation/bloc/app_settings_bloc.dart';
 import 'package:veloce/presentation/bloc/app_settings_event.dart';
 import 'package:veloce/presentation/bloc/app_settings_state.dart';
-import 'package:veloce/domain/entities/amenity_marker.dart';
-import 'package:veloce/domain/entities/amenity_search_bounds.dart';
 import 'package:veloce/presentation/bloc/map_bloc.dart';
 import 'package:veloce/presentation/bloc/map_event.dart';
 import 'package:veloce/presentation/bloc/map_state.dart';
@@ -60,10 +62,12 @@ class _MapViewState extends State<_MapView> {
   StreamSubscription<Position>? _locationSubscription;
   String? _lastSearchKey;
   bool _isSpeedMoving = false;
+  bool _isRouting = false;
   int _movingSampleCount = 0;
   int _stationarySampleCount = 0;
   double _currentZoom = MapConstants.defaultZoom;
   double _currentSpeedKmh = 0;
+  RouteResult? _activeRoute;
 
   @override
   void initState() {
@@ -369,12 +373,81 @@ class _MapViewState extends State<_MapView> {
         ),
         actions: [
           TextButton(
+            onPressed: _isRouting
+                ? null
+                : () {
+                    Navigator.of(context).pop();
+                    unawaited(_navigateToAmenity(amenity, state));
+                  },
+            child: Text(_isRouting ? 'Routing...' : 'Navigate'),
+          ),
+          TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(this.context.l10n.closeLabel),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _navigateToAmenity(AmenityMarker amenity, MapState state) async {
+    setState(() {
+      _isRouting = true;
+    });
+
+    try {
+      var start = state.userLocation;
+      if (start == null) {
+        final isServiceEnabled = await _locationService
+            .isLocationServiceEnabled();
+        if (!isServiceEnabled) {
+          _showMessage('Location services are disabled.');
+          return;
+        }
+
+        var permission = await _locationService.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await _locationService.requestPermission();
+        }
+
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever) {
+          _showMessage('Location permission is required for navigation.');
+          return;
+        }
+
+        start = await _locationService.getCurrentLocation();
+        if (mounted) {
+          context.read<MapBloc>().add(MapUserLocationUpdated(start));
+        }
+      }
+
+      final route = await getIt<RoutingRepository>().fetchRoute(
+        start: start,
+        end: amenity.location,
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _activeRoute = route;
+      });
+
+      _mapController.move(amenity.location, 14);
+      _showMessage(
+        'Route ready: ${(route.distanceMeters / 1000).toStringAsFixed(1)} km',
+      );
+    } catch (error) {
+      _showMessage('Failed to build route: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRouting = false;
+        });
+      }
+    }
   }
 
   void _handleSettingsDialog() {
@@ -594,6 +667,16 @@ class _MapViewState extends State<_MapView> {
                             child: tileWidget,
                           ),
                     ),
+                    if (_activeRoute != null && _activeRoute!.points.isNotEmpty)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: _activeRoute!.points,
+                            strokeWidth: 5,
+                            color: context.colorScheme.primary,
+                          ),
+                        ],
+                      ),
                     MarkerLayer(
                       markers: [
                         ..._buildAmenityMarkers(context, state),
