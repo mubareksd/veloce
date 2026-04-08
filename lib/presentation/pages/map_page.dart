@@ -494,6 +494,13 @@ class _MapPageState extends State<MapPage> {
                   urlTemplate: _tileUrl,
                   subdomains: const ['a', 'b', 'c', 'd'],
                   userAgentPackageName: 'com.example.app',
+                  tileBuilder: (context, tileWidget, tile) {
+                    return _TileLoadingPlaceholder(
+                      baseColor: context.colorScheme.surfaceContainerHighest,
+                      stripeColor: context.colorScheme.surface,
+                      child: tileWidget,
+                    );
+                  },
                 ),
                 MarkerLayer(
                   markers: [
@@ -630,4 +637,44 @@ class _AmenityCluster {
 
   final LatLng center;
   final List<AmenityMarker> amenities;
+}
+
+class _TileLoadingPlaceholder extends StatelessWidget {
+  const _TileLoadingPlaceholder({
+    required this.baseColor,
+    required this.stripeColor,
+    required this.child,
+  });
+
+  final Color baseColor;
+  final Color stripeColor;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: baseColor,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                baseColor,
+                stripeColor.withOpacity(0.85),
+                baseColor,
+                stripeColor.withOpacity(0.85),
+                baseColor,
+              ],
+              stops: const [0.0, 0.2, 0.4, 0.6, 1.0],
+              tileMode: TileMode.repeated,
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
 }
