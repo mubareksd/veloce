@@ -1,0 +1,42 @@
+{
+  "@@locale": "so",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "Shaandhee",
+  "layersLabel": "Lakabyada",
+  "settingsLabel": "Dejinta",
+  "searchHint": "Raadi meel ama cinwaan",
+  "mapLayerLight": "Iftiin",
+  "mapLayerDark": "Madow",
+  "mapLayerSatellite": "Dayax-gacmeed",
+  "themeLabel": "Muuqaal",
+  "languageLabel": "Luqad",
+  "themeSystem": "Nidaam",
+  "themeLight": "Iftiin",
+  "themeDark": "Madow",
+  "closeLabel": "Xir",
+  "splashTagline": "Hel adeegyada dhaqdhaqaaqa ee kuu dhow",
+  "locationServicesDisabled": "Adeegyada goobta waa dansan yihiin.",
+  "locationPermissionRequired": "Oggolaanshaha goobta ayaa loo baahan yahay.",
+  "enterSearchPrompt": "Geli meel ama cinwaan si aad u raadiso.",
+  "searchNoResults": "Goobo looma helin \"{query}\".",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "Raadintu way fashilantay: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "Helitaanka goobta waa fashilmay: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

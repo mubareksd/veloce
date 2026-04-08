@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/presentation/utils/extensions.dart';
 
 class MapControlButtons extends StatelessWidget {
@@ -10,6 +11,7 @@ class MapControlButtons extends StatelessWidget {
     required this.onRotate,
     required this.onFilter,
     required this.onLayers,
+    required this.onSettings,
     super.key,
   });
   final VoidCallback onZoomIn;
@@ -18,9 +20,12 @@ class MapControlButtons extends StatelessWidget {
   final VoidCallback onRotate;
   final VoidCallback onFilter;
   final VoidCallback onLayers;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+
     return Stack(
       children: [
         // Top-right control buttons
@@ -41,7 +46,7 @@ class MapControlButtons extends StatelessWidget {
                 ),
                 onPressed: onFilter,
                 icon: const HugeIcon(icon: HugeIcons.strokeRoundedFilter),
-                label: const Text('Filter'),
+                label: Text(l10n.filterLabel),
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
@@ -53,7 +58,19 @@ class MapControlButtons extends StatelessWidget {
                 ),
                 onPressed: onLayers,
                 icon: const HugeIcon(icon: HugeIcons.strokeRoundedLayers01),
-                label: const Text('Layers'),
+                label: Text(l10n.layersLabel),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.colorScheme.surface,
+                  foregroundColor: context.colorScheme.onSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: onSettings,
+                icon: const HugeIcon(icon: HugeIcons.strokeRoundedSettings02),
+                label: Text(l10n.settingsLabel),
               ),
             ],
           ),

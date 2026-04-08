@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:veloce/domain/repositories/amenity_repository.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/presentation/pages/map_page.dart';
 
 class SplashPage extends StatefulWidget {
-  const SplashPage({required this.amenityRepository, super.key});
-
-  final AmenityRepository amenityRepository;
+  const SplashPage({super.key});
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -41,7 +39,7 @@ class _SplashPageState extends State<SplashPage>
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => MapPage(amenityRepository: widget.amenityRepository),
+          builder: (_) => const MapPage(),
         ),
       );
     });
@@ -57,6 +55,7 @@ class _SplashPageState extends State<SplashPage>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
 
     return Scaffold(
       body: Container(
@@ -83,7 +82,7 @@ class _SplashPageState extends State<SplashPage>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Veloce',
+                  l10n.appTitle,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: colorScheme.onSurface,
@@ -91,7 +90,7 @@ class _SplashPageState extends State<SplashPage>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Find nearby mobility amenities',
+                  l10n.splashTagline,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurface.withValues(alpha: 0.7),
                   ),

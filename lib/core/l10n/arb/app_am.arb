@@ -1,0 +1,42 @@
+{
+  "@@locale": "am",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "ማጣሪያ",
+  "layersLabel": "ንብርብሮች",
+  "settingsLabel": "ቅንብሮች",
+  "searchHint": "ቦታ ወይም አድራሻ ፈልግ",
+  "mapLayerLight": "ብርሃን",
+  "mapLayerDark": "ጨለማ",
+  "mapLayerSatellite": "ሳተላይት",
+  "themeLabel": "ገጽታ",
+  "languageLabel": "ቋንቋ",
+  "themeSystem": "ስርዓት",
+  "themeLight": "ብርሃን",
+  "themeDark": "ጨለማ",
+  "closeLabel": "ዝጋ",
+  "splashTagline": "በአቅራቢያዎ ያሉ የእንቅስቃሴ አገልግሎቶችን ያግኙ",
+  "locationServicesDisabled": "የአካባቢ አገልግሎቶች ተሰናክለዋል።",
+  "locationPermissionRequired": "የአካባቢ ፍቃድ ያስፈልጋል።",
+  "enterSearchPrompt": "ለመፈለግ ቦታ ወይም አድራሻ ያስገቡ።",
+  "searchNoResults": "ለ\"{query}\" ምንም አካባቢ አልተገኘም።",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "ፍለጋ አልተሳካም: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "አካባቢ ማግኘት አልተቻለም: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

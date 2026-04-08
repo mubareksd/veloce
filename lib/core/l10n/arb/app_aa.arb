@@ -1,0 +1,42 @@
+{
+  "@@locale": "aa",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "Sifeysi",
+  "layersLabel": "Dabalat",
+  "settingsLabel": "Qindayyo",
+  "searchHint": "Bakka hinnay cinwaanka qara",
+  "mapLayerLight": "Ifa",
+  "mapLayerDark": "Dukkana",
+  "mapLayerSatellite": "Saataalaayit",
+  "themeLabel": "Bifa",
+  "languageLabel": "Af",
+  "themeSystem": "Sirna",
+  "themeLight": "Ifa",
+  "themeDark": "Dukkana",
+  "closeLabel": "Cuf",
+  "splashTagline": "Qaribih tan soolishin adeegot geya",
+  "locationServicesDisabled": "Bakki tajaajiltoh caddol tan.",
+  "locationPermissionRequired": "Bakki idin oggoliyyi faxxinta.",
+  "enterSearchPrompt": "Bakka hinnay cinwaanka qara si qara.",
+  "searchNoResults": "\"{query}\" kinnih baka ma argamin.",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "Qara ma milkoofne: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "Bakki ma argamin: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

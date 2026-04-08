@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 
 class LayersDialog extends StatelessWidget {
   const LayersDialog({
@@ -14,13 +15,14 @@ class LayersDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
+    final l10n = context.l10n;
 
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         ListTile(
           leading: const Icon(Icons.layers),
-          title: const Text('Light'),
+          title: Text(l10n.mapLayerLight),
           onTap: () {
             onLightTap();
             Navigator.of(context).pop();
@@ -28,7 +30,7 @@ class LayersDialog extends StatelessWidget {
         ),
         ListTile(
           leading: const Icon(Icons.layers),
-          title: const Text('Dark'),
+          title: Text(l10n.mapLayerDark),
           onTap: () {
             onDarkTap();
             Navigator.of(context).pop();
@@ -36,7 +38,7 @@ class LayersDialog extends StatelessWidget {
         ),
         ListTile(
           leading: const Icon(Icons.layers),
-          title: const Text('Satellite'),
+          title: Text(l10n.mapLayerSatellite),
           onTap: () {
             onSatelliteTap();
             Navigator.of(context).pop();

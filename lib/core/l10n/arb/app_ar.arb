@@ -1,0 +1,42 @@
+{
+  "@@locale": "ar",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "تصفية",
+  "layersLabel": "طبقات",
+  "settingsLabel": "الإعدادات",
+  "searchHint": "ابحث عن مكان أو عنوان",
+  "mapLayerLight": "فاتح",
+  "mapLayerDark": "داكن",
+  "mapLayerSatellite": "أقمار صناعية",
+  "themeLabel": "السمة",
+  "languageLabel": "اللغة",
+  "themeSystem": "النظام",
+  "themeLight": "فاتح",
+  "themeDark": "داكن",
+  "closeLabel": "إغلاق",
+  "splashTagline": "اعثر على خدمات التنقل القريبة",
+  "locationServicesDisabled": "خدمات الموقع معطلة.",
+  "locationPermissionRequired": "يلزم إذن الموقع.",
+  "enterSearchPrompt": "أدخل مكانًا أو عنوانًا للبحث.",
+  "searchNoResults": "لم يتم العثور على مواقع لـ \"{query}\".",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "فشل البحث: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "تعذر الحصول على الموقع: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

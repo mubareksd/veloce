@@ -1,29 +1,23 @@
 import 'package:dio/dio.dart';
+import 'package:get_it/get_it.dart';
 import 'package:veloce/data/datasources/amenity_datasource.dart';
 import 'package:veloce/data/repositories/amenity_repository_impl.dart';
 import 'package:veloce/domain/repositories/amenity_repository.dart';
+import 'package:veloce/presentation/bloc/app_settings_bloc.dart';
+import 'package:veloce/presentation/bloc/map_bloc.dart';
 
-class ServiceLocator {
-  factory ServiceLocator() {
-    return _instance;
-  }
+final GetIt getIt = GetIt.instance;
 
-  ServiceLocator._internal();
-  static final ServiceLocator _instance = ServiceLocator._internal();
-
-  late Dio _dio;
-  late OverpassAmenityDataSource _amenityDataSource;
-  late AmenityRepository _amenityRepository;
-
-  void setup() {
-    _dio = Dio();
-    _amenityDataSource = OverpassAmenityDataSource(dio: _dio);
-    _amenityRepository = AmenityRepositoryImpl(dataSource: _amenityDataSource);
-  }
-
-  Dio get dio => _dio;
-  OverpassAmenityDataSource get amenityDataSource => _amenityDataSource;
-  AmenityRepository get amenityRepository => _amenityRepository;
+void setupServiceLocator() {
+  getIt.registerLazySingleton<Dio>(() => Dio());
+  getIt.registerLazySingleton<AmenityDataSource>(
+    () => OverpassAmenityDataSource(dio: getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<AmenityRepository>(
+    () => AmenityRepositoryImpl(dataSource: getIt<AmenityDataSource>()),
+  );
+  getIt.registerFactory<MapBloc>(
+    () => MapBloc(amenityRepository: getIt<AmenityRepository>()),
+  );
+  getIt.registerFactory<AppSettingsBloc>(AppSettingsBloc.new);
 }
-
-final serviceLocator = ServiceLocator();

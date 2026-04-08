@@ -1,0 +1,42 @@
+{
+  "@@locale": "en",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "Filter",
+  "layersLabel": "Layers",
+  "settingsLabel": "Settings",
+  "searchHint": "Search place or address",
+  "mapLayerLight": "Light",
+  "mapLayerDark": "Dark",
+  "mapLayerSatellite": "Satellite",
+  "themeLabel": "Theme",
+  "languageLabel": "Language",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "closeLabel": "Close",
+  "splashTagline": "Find nearby mobility amenities",
+  "locationServicesDisabled": "Location services are disabled.",
+  "locationPermissionRequired": "Location permission is required.",
+  "enterSearchPrompt": "Enter a place or address to search.",
+  "searchNoResults": "No locations found for \"{query}\".",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "Search failed: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "Failed to get location: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

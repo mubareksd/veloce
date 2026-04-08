@@ -1,0 +1,42 @@
+{
+  "@@locale": "om",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "Calaluu",
+  "layersLabel": "Laayyeroota",
+  "settingsLabel": "Qindaa'inoota",
+  "searchHint": "Bakka yookaan teessoo barbaadi",
+  "mapLayerLight": "Ifaa",
+  "mapLayerDark": "Dukkanaa",
+  "mapLayerSatellite": "Saatalaayitii",
+  "themeLabel": "Bifa",
+  "languageLabel": "Afaan",
+  "themeSystem": "Sirna",
+  "themeLight": "Ifaa",
+  "themeDark": "Dukkanaa",
+  "closeLabel": "Cufi",
+  "splashTagline": "Tajaajiloota sochii naannoo kee jiru barbaadi",
+  "locationServicesDisabled": "Tajaajilli iddoo ni dhaabame.",
+  "locationPermissionRequired": "Hayyamni iddoo barbaachisaadha.",
+  "enterSearchPrompt": "Bakka yookaan teessoo barbaaduuf galchi.",
+  "searchNoResults": "\"{query}\"f iddoon hin argamne.",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "Barbaachiinsi hin milkoofne: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "Iddoo argachuun hin danda'amne: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "@@locale": "ti",
+  "appTitle": "Veloce",
+  "@appTitle": {
+    "description": "App title"
+  },
+  "filterLabel": "ማጣርያ",
+  "layersLabel": "ደረባት",
+  "settingsLabel": "ቅንብራት",
+  "searchHint": "ቦታ ወይ ኣድራሻ ድለ",
+  "mapLayerLight": "ብርሃን",
+  "mapLayerDark": "ጸልማት",
+  "mapLayerSatellite": "ሳተላይት",
+  "themeLabel": "ገጽታ",
+  "languageLabel": "ቋንቋ",
+  "themeSystem": "ስርዓት",
+  "themeLight": "ብርሃን",
+  "themeDark": "ጸልማት",
+  "closeLabel": "ዕፀው",
+  "splashTagline": "ኣብ ቀረባኻ ዘለዉ ናይ ንቅስቃሴ ኣገልግሎታት ርኸብ",
+  "locationServicesDisabled": "ኣገልግሎት ኣቀማምጣ ተዓጽዩ ኣሎ።",
+  "locationPermissionRequired": "ፍቓድ ኣቀማምጣ የድሊ።",
+  "enterSearchPrompt": "ንምድላይ ቦታ ወይ ኣድራሻ ኣእቱ።",
+  "searchNoResults": "ን\"{query}\" ዝተረኽበ ቦታ የለን።",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchFailed": "ምድላይ ኣይተሳኸዐን: {error}",
+  "@searchFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "failedToGetLocation": "ኣቀማምጣ ምርካብ ኣይተኻእለን: {error}",
+  "@failedToGetLocation": {
+    "placeholders": {
+      "error": {}
+    }
+  }
+}

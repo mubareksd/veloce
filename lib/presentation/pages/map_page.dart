@@ -1,44 +1,62 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:veloce/core/constants/map_constants.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/core/services/location_service.dart';
+import 'package:veloce/core/services/service_locator.dart';
+import 'package:veloce/presentation/bloc/app_settings_bloc.dart';
+import 'package:veloce/presentation/bloc/app_settings_event.dart';
+import 'package:veloce/presentation/bloc/app_settings_state.dart';
 import 'package:veloce/domain/entities/amenity_marker.dart';
 import 'package:veloce/domain/entities/amenity_search_bounds.dart';
-import 'package:veloce/domain/repositories/amenity_repository.dart';
-import 'package:veloce/presentation/state/map_state_manager.dart';
+import 'package:veloce/presentation/bloc/map_bloc.dart';
+import 'package:veloce/presentation/bloc/map_event.dart';
+import 'package:veloce/presentation/bloc/map_state.dart';
 import 'package:veloce/presentation/utils/extensions.dart';
 import 'package:veloce/presentation/widgets/amenity_marker_widget.dart';
 import 'package:veloce/presentation/widgets/filter_dialog.dart';
 import 'package:veloce/presentation/widgets/layers_dialog.dart';
 import 'package:veloce/presentation/widgets/map_control_buttons.dart';
+import 'package:veloce/presentation/widgets/settings_dialog.dart';
 
-class MapPage extends StatefulWidget {
-  const MapPage({required this.amenityRepository, super.key});
-  final AmenityRepository amenityRepository;
+class MapPage extends StatelessWidget {
+  const MapPage({super.key});
 
   @override
-  State<MapPage> createState() => _MapPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => getIt<MapBloc>()..add(const MapPreferencesLoadRequested()),
+      child: const _MapView(),
+    );
+  }
 }
 
-class _MapPageState extends State<MapPage> {
+class _MapView extends StatefulWidget {
+  const _MapView();
+
+  @override
+  State<_MapView> createState() => _MapViewState();
+}
+
+class _MapViewState extends State<_MapView> {
   static const double _movingEnterThresholdKmh = 2.0;
   static const double _movingExitThresholdKmh = 1.0;
   static const int _samplesToConfirmMoving = 3;
   static const int _samplesToConfirmStationary = 3;
-  late final MapStateManager _stateManager;
+
   late final LocationService _locationService;
   late final MapController _mapController;
   late final TextEditingController _searchController;
   Timer? _amenitySearchDebounce;
   StreamSubscription<Position>? _locationSubscription;
   String? _lastSearchKey;
-  bool _isFetching = false;
   bool _isSpeedMoving = false;
   int _movingSampleCount = 0;
   int _stationarySampleCount = 0;
@@ -48,13 +66,9 @@ class _MapPageState extends State<MapPage> {
   @override
   void initState() {
     super.initState();
-    _stateManager = MapStateManager(
-      amenityRepository: widget.amenityRepository,
-    );
     _locationService = LocationService();
     _mapController = MapController();
     _searchController = TextEditingController();
-    unawaited(_initializePersistedState());
     unawaited(_startLocationTracking());
   }
 
@@ -99,7 +113,6 @@ class _MapPageState extends State<MapPage> {
       } else {
         _stationarySampleCount = 0;
       }
-
       return speedKmh;
     }
 
@@ -119,9 +132,7 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _startLocationTracking() async {
     final isServiceEnabled = await _locationService.isLocationServiceEnabled();
-    if (!isServiceEnabled) {
-      return;
-    }
+    if (!isServiceEnabled) return;
 
     var permission = await _locationService.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -140,28 +151,18 @@ class _MapPageState extends State<MapPage> {
             distanceFilter: 1,
           ),
         ).listen((position) {
-          if (!mounted) {
-            return;
-          }
-
-          setState(() {
-            _stateManager.setUserLocation(
+          if (!mounted) return;
+          context.read<MapBloc>().add(
+            MapUserLocationUpdated(
               LatLng(position.latitude, position.longitude),
-            );
-            if (_isAndroidRuntime) {
+            ),
+          );
+          if (_isAndroidRuntime) {
+            setState(() {
               _currentSpeedKmh = _filteredSpeedKmh(position);
-            }
-          });
+            });
+          }
         });
-  }
-
-  Future<void> _initializePersistedState() async {
-    await _stateManager.loadPersistedPreferences();
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {});
   }
 
   AmenitySearchBounds _searchBoundsFromCamera(MapCamera camera) {
@@ -176,53 +177,22 @@ class _MapPageState extends State<MapPage> {
 
   void _scheduleAmenitiesFetch(AmenitySearchBounds bounds) {
     final cacheKey = bounds.cacheKey;
-    if (_lastSearchKey == cacheKey) {
-      return;
-    }
+    if (_lastSearchKey == cacheKey) return;
 
     _amenitySearchDebounce?.cancel();
     _amenitySearchDebounce = Timer(const Duration(milliseconds: 450), () {
-      _loadAmenities(bounds);
+      _lastSearchKey = bounds.cacheKey;
+      if (mounted) {
+        context.read<MapBloc>().add(MapAmenitiesFetchRequested(bounds));
+      }
     });
   }
 
-  Future<void> _loadAmenities(AmenitySearchBounds bounds) async {
-    if (_isFetching) return;
-    _isFetching = true;
-    _lastSearchKey = bounds.cacheKey;
-
-    final pendingFetch = _stateManager.fetchAmenities(bounds);
-    if (mounted) {
-      setState(() {});
-    }
-
-    await pendingFetch;
-    _isFetching = false;
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {});
-
-    final error = _stateManager.state.error;
-    if (error != null && error.isNotEmpty) {
-      _showMessage(error);
-    }
-  }
-
-  String get _tileUrl {
-    if (_stateManager.state.satellite) {
-      return MapConstants.arcGisSatelliteUrl;
-    }
-    return _stateManager.state.isDark
-        ? MapConstants.cartoDarkUrl
-        : MapConstants.cartoLightUrl;
-  }
-
   Future<void> _handleLocate() async {
+    final l10n = context.l10n;
     final isServiceEnabled = await _locationService.isLocationServiceEnabled();
     if (!isServiceEnabled) {
-      _showMessage('Location services are disabled.');
+      _showMessage(l10n.locationServicesDisabled);
       return;
     }
 
@@ -233,18 +203,17 @@ class _MapPageState extends State<MapPage> {
 
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      _showMessage('Location permission is required.');
+      _showMessage(l10n.locationPermissionRequired);
       return;
     }
 
     try {
       final location = await _locationService.getCurrentLocation();
-      setState(() {
-        _stateManager.setUserLocation(location);
-      });
+      if (!mounted) return;
+      context.read<MapBloc>().add(MapUserLocationUpdated(location));
       _mapController.move(location, MapConstants.defaultZoom);
     } catch (e) {
-      _showMessage('Failed to get location: $e');
+      _showMessage(l10n.failedToGetLocation('$e'));
     }
   }
 
@@ -264,19 +233,16 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _handleFilterDialog() {
+    final bloc = context.read<MapBloc>();
     final isMobile = MediaQuery.of(context).size.width < 600;
     final isRTL = Directionality.of(context) == TextDirection.rtl;
 
     if (isMobile) {
       showDialog<void>(
         context: context,
-        builder: (context) => FilterDialog(
-          visibleAmenityTypes: _stateManager.state.visibleAmenityTypes,
-          onAmenityTypeToggled: (type) {
-            setState(() {
-              _stateManager.toggleAmenityType(type);
-            });
-          },
+        builder: (_) => FilterDialog(
+          visibleAmenityTypes: bloc.state.visibleAmenityTypes,
+          onAmenityTypeToggled: (type) => bloc.add(MapAmenityTypeToggled(type)),
         ),
       );
     } else {
@@ -284,62 +250,56 @@ class _MapPageState extends State<MapPage> {
         context: context,
         barrierDismissible: true,
         barrierLabel: 'Filter Dialog',
-        pageBuilder: (context, anim1, anim2) {
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Align(
-                alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
-                child: FilterDialog(
-                  visibleAmenityTypes: _stateManager.state.visibleAmenityTypes,
-                  onAmenityTypeToggled: (type) {
-                    setState(() {
-                      _stateManager.toggleAmenityType(type);
-                    });
-                  },
-                ),
+        pageBuilder: (_, __, ___) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Align(
+              alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
+              child: FilterDialog(
+                visibleAmenityTypes: bloc.state.visibleAmenityTypes,
+                onAmenityTypeToggled: (type) =>
+                    bloc.add(MapAmenityTypeToggled(type)),
               ),
             ),
-          );
-        },
-        transitionBuilder: (context, anim1, anim2, widget) {
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
-              end: Offset.zero,
-            ).animate(anim1),
-            child: widget,
-          );
-        },
+          ),
+        ),
+        transitionBuilder: (_, anim1, __, child) => SlideTransition(
+          position: Tween<Offset>(
+            begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(anim1),
+          child: child,
+        ),
       );
     }
   }
 
   void _handleLayersDialog() {
+    final bloc = context.read<MapBloc>();
     final isMobile = MediaQuery.of(context).size.width < 600;
     final isRTL = Directionality.of(context) == TextDirection.rtl;
+
+    void setLight() {
+      bloc
+        ..add(const MapDarkModeSet(isDark: false))
+        ..add(const MapSatelliteModeSet(satellite: false));
+    }
+
+    void setDark() {
+      bloc
+        ..add(const MapDarkModeSet(isDark: true))
+        ..add(const MapSatelliteModeSet(satellite: false));
+    }
+
+    void setSatellite() => bloc.add(const MapSatelliteModeSet(satellite: true));
 
     if (isMobile) {
       showDialog<void>(
         context: context,
-        builder: (context) => LayersDialog(
-          onLightTap: () {
-            setState(() {
-              _stateManager.setDarkMode(false);
-              _stateManager.setSatelliteMode(false);
-            });
-          },
-          onDarkTap: () {
-            setState(() {
-              _stateManager.setDarkMode(true);
-              _stateManager.setSatelliteMode(false);
-            });
-          },
-          onSatelliteTap: () {
-            setState(() {
-              _stateManager.setSatelliteMode(true);
-            });
-          },
+        builder: (_) => LayersDialog(
+          onLightTap: setLight,
+          onDarkTap: setDark,
+          onSatelliteTap: setSatellite,
         ),
       );
     } else {
@@ -347,44 +307,73 @@ class _MapPageState extends State<MapPage> {
         context: context,
         barrierDismissible: true,
         barrierLabel: 'Layers Dialog',
-        pageBuilder: (context, anim1, anim2) {
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Align(
-                alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
-                child: LayersDialog(
-                  onLightTap: () {
-                    setState(() {
-                      _stateManager.setDarkMode(false);
-                      _stateManager.setSatelliteMode(false);
-                    });
-                  },
-                  onDarkTap: () {
-                    setState(() {
-                      _stateManager.setDarkMode(true);
-                      _stateManager.setSatelliteMode(false);
-                    });
-                  },
-                  onSatelliteTap: () {
-                    setState(() {
-                      _stateManager.setSatelliteMode(true);
-                    });
-                  },
-                ),
+        pageBuilder: (_, __, ___) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Align(
+              alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
+              child: LayersDialog(
+                onLightTap: setLight,
+                onDarkTap: setDark,
+                onSatelliteTap: setSatellite,
               ),
             ),
+          ),
+        ),
+        transitionBuilder: (_, anim1, __, child) => SlideTransition(
+          position: Tween<Offset>(
+            begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(anim1),
+          child: child,
+        ),
+      );
+    }
+  }
+
+  void _handleSettingsDialog() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final isRTL = Directionality.of(context) == TextDirection.rtl;
+    final builder = (BuildContext dialogContext) {
+      return BlocBuilder<AppSettingsBloc, AppSettingsState>(
+        builder: (context, state) {
+          return SettingsDialog(
+            selectedThemeMode: state.themeMode,
+            selectedLocale: state.locale,
+            onThemeChanged: (themeMode) {
+              context.read<AppSettingsBloc>().add(AppThemeChanged(themeMode));
+            },
+            onLocaleChanged: (locale) {
+              context.read<AppSettingsBloc>().add(AppLocaleChanged(locale));
+            },
           );
         },
-        transitionBuilder: (context, anim1, anim2, widget) {
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
-              end: Offset.zero,
-            ).animate(anim1),
-            child: widget,
-          );
-        },
+      );
+    };
+
+    if (isMobile) {
+      showDialog<void>(context: context, builder: builder);
+    } else {
+      showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: context.l10n.settingsLabel,
+        pageBuilder: (_, __, ___) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Align(
+              alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
+              child: builder(context),
+            ),
+          ),
+        ),
+        transitionBuilder: (_, anim1, __, child) => SlideTransition(
+          position: Tween<Offset>(
+            begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(anim1),
+          child: child,
+        ),
       );
     }
   }
@@ -399,14 +388,14 @@ class _MapPageState extends State<MapPage> {
   Future<void> _searchAndMoveMap(String query) async {
     final trimmedQuery = query.trim();
     if (trimmedQuery.isEmpty) {
-      _showMessage('Enter a place or address to search.');
+      _showMessage(context.l10n.enterSearchPrompt);
       return;
     }
 
     try {
       final results = await locationFromAddress(trimmedQuery);
       if (results.isEmpty) {
-        _showMessage('No locations found for "$trimmedQuery".');
+        _showMessage(context.l10n.searchNoResults(trimmedQuery));
         return;
       }
 
@@ -418,23 +407,15 @@ class _MapPageState extends State<MapPage> {
       _mapController.move(target, targetZoom);
       _scheduleAmenitiesFetch(_searchBoundsFromCamera(_mapController.camera));
     } catch (error) {
-      _showMessage('Search failed: $error');
+      _showMessage(context.l10n.searchFailed('$error'));
     }
   }
 
   double _markerBucketSizeForZoom(double zoom) {
-    if (zoom >= 16) {
-      return 0.00035;
-    }
-    if (zoom >= 14) {
-      return 0.0007;
-    }
-    if (zoom >= 12) {
-      return 0.0012;
-    }
-    if (zoom >= 10) {
-      return 0.002;
-    }
+    if (zoom >= 16) return 0.00035;
+    if (zoom >= 14) return 0.0007;
+    if (zoom >= 12) return 0.0012;
+    if (zoom >= 10) return 0.002;
     return 0.003;
   }
 
@@ -453,14 +434,12 @@ class _MapPageState extends State<MapPage> {
       if (items.length == 1) {
         return _AmenityCluster(center: items.first.location, amenities: items);
       }
-
       final avgLat =
           items.map((e) => e.location.latitude).reduce((a, b) => a + b) /
           items.length;
       final avgLon =
           items.map((e) => e.location.longitude).reduce((a, b) => a + b) /
           items.length;
-
       return _AmenityCluster(
         center: LatLng(avgLat, avgLon),
         amenities: items,
@@ -474,9 +453,8 @@ class _MapPageState extends State<MapPage> {
     _mapController.move(cluster.center, nextZoom);
   }
 
-  List<Marker> _buildAmenityMarkers() {
-    final amenities = _stateManager.state.getFilteredAmenities();
-    final clusters = _clusterAmenities(amenities);
+  List<Marker> _buildAmenityMarkers(BuildContext context, MapState state) {
+    final clusters = _clusterAmenities(state.getFilteredAmenities());
 
     return clusters.map((cluster) {
       if (cluster.amenities.length == 1) {
@@ -500,10 +478,7 @@ class _MapPageState extends State<MapPage> {
             decoration: BoxDecoration(
               color: context.colorScheme.primary,
               shape: BoxShape.circle,
-              border: Border.all(
-                color: context.colorScheme.surface,
-                width: 2,
-              ),
+              border: Border.all(color: context.colorScheme.surface, width: 2),
             ),
             alignment: Alignment.center,
             child: Text(
@@ -522,162 +497,171 @@ class _MapPageState extends State<MapPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: MapConstants.defaultCenter,
-                initialZoom: MapConstants.defaultZoom,
-                onMapReady: () {
-                  setState(() {
-                    _currentZoom = _mapController.camera.zoom;
-                  });
-                  _scheduleAmenitiesFetch(
-                    _searchBoundsFromCamera(_mapController.camera),
-                  );
-                },
-                onPositionChanged: (camera, hasGesture) {
-                  if ((_currentZoom - camera.zoom).abs() > 0.001) {
-                    setState(() {
-                      _currentZoom = camera.zoom;
-                    });
-                  }
-                  _scheduleAmenitiesFetch(_searchBoundsFromCamera(camera));
-                },
-              ),
+    return BlocConsumer<MapBloc, MapState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null && curr.error != prev.error,
+      listener: (_, state) => _showMessage(state.error!),
+      builder: (context, state) {
+        final tileUrl = state.satellite
+            ? MapConstants.arcGisSatelliteUrl
+            : state.isDark
+            ? MapConstants.cartoDarkUrl
+            : MapConstants.cartoLightUrl;
+
+        return Scaffold(
+          body: SafeArea(
+            child: Stack(
               children: [
-                TileLayer(
-                  urlTemplate: _tileUrl,
-                  subdomains: const ['a', 'b', 'c', 'd'],
-                  userAgentPackageName: 'com.example.app',
-                  tileBuilder: (context, tileWidget, tile) {
-                    return _TileLoadingPlaceholder(
-                      baseColor: context.colorScheme.surfaceContainerHighest,
-                      stripeColor: context.colorScheme.surface,
-                      child: tileWidget,
-                    );
-                  },
-                ),
-                MarkerLayer(
-                  markers: [
-                    ..._buildAmenityMarkers(),
-                    if (_stateManager.state.userLocation != null)
-                      Marker(
-                        point: _stateManager.state.userLocation!,
-                        width: 40,
-                        height: 40,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: context.colorScheme.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: context.colorScheme.surface,
-                              width: 3,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: context.colorScheme.primary.withOpacity(
-                                  0.3,
-                                ),
-                                blurRadius: 8,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            Positioned(
-              top: 20,
-              left: 20,
-              right: 340,
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(10),
-                child: TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _searchAndMoveMap,
-                  decoration: InputDecoration(
-                    hintText: 'Search place or address',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      onPressed: () {
-                        _searchController.clear();
-                      },
-                      icon: const Icon(Icons.clear),
-                    ),
-                    filled: true,
-                    fillColor: context.colorScheme.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: MapConstants.defaultCenter,
+                    initialZoom: MapConstants.defaultZoom,
+                    onMapReady: () {
+                      setState(() {
+                        _currentZoom = _mapController.camera.zoom;
+                      });
+                      _scheduleAmenitiesFetch(
+                        _searchBoundsFromCamera(_mapController.camera),
+                      );
+                    },
+                    onPositionChanged: (camera, _) {
+                      if ((_currentZoom - camera.zoom).abs() > 0.001) {
+                        setState(() => _currentZoom = camera.zoom);
+                      }
+                      _scheduleAmenitiesFetch(_searchBoundsFromCamera(camera));
+                    },
                   ),
-                ),
-              ),
-            ),
-            MapControlButtons(
-              onZoomIn: _handleZoomIn,
-              onZoomOut: _handleZoomOut,
-              onLocate: _handleLocate,
-              onRotate: _handleRotate,
-              onFilter: _handleFilterDialog,
-              onLayers: _handleLayersDialog,
-            ),
-            if (_isAndroidRuntime)
-              Positioned(
-                left: 20,
-                bottom: 20,
-                child: Material(
-                  elevation: 3,
-                  borderRadius: BorderRadius.circular(10),
-                  color: context.colorScheme.surface,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.speed,
-                          color: context.colorScheme.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${_currentSpeedKmh.toStringAsFixed(1)} km/h',
-                          style: TextStyle(
-                            color: context.colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
+                  children: [
+                    TileLayer(
+                      urlTemplate: tileUrl,
+                      subdomains: const ['a', 'b', 'c', 'd'],
+                      userAgentPackageName: 'com.example.app',
+                      tileBuilder: (context, tileWidget, _) =>
+                          _TileLoadingPlaceholder(
+                            baseColor:
+                                context.colorScheme.surfaceContainerHighest,
+                            stripeColor: context.colorScheme.surface,
+                            child: tileWidget,
                           ),
-                        ),
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        ..._buildAmenityMarkers(context, state),
+                        if (state.userLocation != null)
+                          Marker(
+                            point: state.userLocation!,
+                            width: 40,
+                            height: 40,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: context.colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: context.colorScheme.surface,
+                                  width: 3,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: context.colorScheme.primary
+                                        .withOpacity(0.3),
+                                    blurRadius: 8,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ),
+                  ],
+                ),
+                Positioned(
+                  top: 20,
+                  left: 20,
+                  right: 400,
+                  child: Material(
+                    elevation: 4,
+                    borderRadius: BorderRadius.circular(10),
+                    child: TextField(
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: _searchAndMoveMap,
+                      decoration: InputDecoration(
+                        hintText: context.l10n.searchHint,
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: IconButton(
+                          onPressed: _searchController.clear,
+                          icon: const Icon(Icons.clear),
+                        ),
+                        filled: true,
+                        fillColor: context.colorScheme.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            if (_stateManager.state.isLoading)
-              const Positioned(
-                top: 24,
-                left: 24,
-                child: CircularProgressIndicator(),
-              ),
-          ],
-        ),
-      ),
+                MapControlButtons(
+                  onZoomIn: _handleZoomIn,
+                  onZoomOut: _handleZoomOut,
+                  onLocate: _handleLocate,
+                  onRotate: _handleRotate,
+                  onFilter: _handleFilterDialog,
+                  onLayers: _handleLayersDialog,
+                  onSettings: _handleSettingsDialog,
+                ),
+                if (_isAndroidRuntime)
+                  Positioned(
+                    left: 20,
+                    bottom: 20,
+                    child: Material(
+                      elevation: 3,
+                      borderRadius: BorderRadius.circular(10),
+                      color: context.colorScheme.surface,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.speed,
+                              color: context.colorScheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${_currentSpeedKmh.toStringAsFixed(1)} km/h',
+                              style: TextStyle(
+                                color: context.colorScheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (state.isLoading)
+                  const Positioned(
+                    top: 24,
+                    left: 24,
+                    child: CircularProgressIndicator(),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -693,7 +677,6 @@ class _MapPageState extends State<MapPage> {
 
 class _AmenityCluster {
   const _AmenityCluster({required this.center, required this.amenities});
-
   final LatLng center;
   final List<AmenityMarker> amenities;
 }
