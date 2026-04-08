@@ -2,7 +2,7 @@ import 'package:veloce/data/datasources/amenity_datasource.dart';
 import 'package:veloce/data/datasources/offline_poi_datasource.dart';
 import 'package:veloce/domain/entities/amenity_marker.dart';
 import 'package:veloce/domain/entities/amenity_search_bounds.dart';
-import 'package:veloce/domain/repositories/amenity_repositoryory.dart';
+import 'package:veloce/domain/repositories/amenity_repository.dart';
 
 class AmenityRepositoryImpl implements AmenityRepository {
   AmenityRepositoryImpl({
