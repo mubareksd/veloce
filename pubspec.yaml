@@ -24,7 +24,7 @@ dependencies:
   get_it: ^9.2.1
   shared_preferences: ^2.5.5
   flutter_bloc: ^9.1.1
-  google_fonts: ^8.0.2
+  google_fonts: ^8.1.0
   flutter_svg: ^2.2.4
   flutter_carplay: ^1.2.11
   flutter_local_notifications: ^21.0.0
