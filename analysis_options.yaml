@@ -1,1 +1,14 @@
 include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  exclude:
+    # Hand-copied from flutter_localizations, so they keep its layout.
+    - lib/core/localizations/**
+    - lib/core/l10n/gen/**
+
+linter:
+  rules:
+    # Repositories and data sources are interfaces, even with one method.
+    one_member_abstracts: false
+    # This is an app, not a package with a public API.
+    public_member_api_docs: false

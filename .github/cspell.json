@@ -1,7 +1,10 @@
 {
   "version": "0.2",
   "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
-  "dictionaries": ["vgv_allowed", "vgv_forbidden"],
+  "dictionaries": [
+    "vgv_allowed",
+    "vgv_forbidden"
+  ],
   "dictionaryDefinitions": [
     {
       "name": "vgv_allowed",
@@ -16,6 +19,51 @@
   ],
   "ignoreWords": [],
   "useGitignore": true,
+  "ignorePaths": [
+    "lib/core/l10n/arb/app_!(en).arb",
+    "lib/core/localizations/**",
+    "pubspec.lock",
+    "**/*.pbxproj"
+  ],
+  "globRoot": "..",
   "words": [
+    "Ababa",
+    "Addis",
+    "Afaan",
+    "amannn",
+    "APPL",
+    "AUTOINCREMENT",
+    "Basemap",
+    "carplay",
+    "carto",
+    "cupertino",
+    "Dalol",
+    "fvmrc",
+    "geocoder",
+    "geolocator",
+    "Gomeju",
+    "graphhopper",
+    "Hambissa",
+    "hugeicons",
+    "kinet",
+    "Kobil",
+    "latlong",
+    "Oromo",
+    "Oromoo",
+    "pbxproj",
+    "peakoss",
+    "pipefail",
+    "prefs",
+    "Qafar",
+    "Soomaali",
+    "sqflite",
+    "subosito",
+    "Tulu",
+    "webfactory",
+    "Wodaj",
+    "Yetebaberut",
+    "العربية",
+    "ትግርኛ",
+    "አማርኛ"
   ]
 }
