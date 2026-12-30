@@ -10,8 +10,9 @@ class AmenityModel extends AmenityMarker {
   });
 
   factory AmenityModel.fromJson(Map<String, dynamic> json) {
-    final lat = json['lat'] ?? json['center']?['lat'];
-    final lon = json['lon'] ?? json['center']?['lon'];
+    final center = json['center'] as Map<String, dynamic>?;
+    final lat = json['lat'] ?? center?['lat'];
+    final lon = json['lon'] ?? center?['lon'];
     final tags = json['tags'] as Map<String, dynamic>?;
     final type = _resolveAmenityType(tags);
 
@@ -52,6 +53,9 @@ class AmenityModel extends AmenityMarker {
         amenity == 'charging_station') {
       return amenity;
     }
+
+    // A branded place that is some other amenity, like a bank, is no station.
+    if (amenity != null) return null;
 
     final brand = tags?['brand'] as String?;
     if (brand != null && brand.trim().isNotEmpty) {

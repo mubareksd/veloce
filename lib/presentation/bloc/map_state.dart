@@ -25,6 +25,7 @@ class MapState {
   final bool isLoading;
   final String? error;
 
+  /// Pass `error: () => null` to clear the error.
   MapState copyWith({
     List<AmenityMarker>? amenities,
     Set<String>? visibleAmenityTypes,
@@ -32,7 +33,7 @@ class MapState {
     bool? isDark,
     bool? satellite,
     bool? isLoading,
-    String? error,
+    String? Function()? error,
   }) {
     return MapState(
       amenities: amenities ?? this.amenities,
@@ -41,7 +42,7 @@ class MapState {
       isDark: isDark ?? this.isDark,
       satellite: satellite ?? this.satellite,
       isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+      error: error != null ? error() : this.error,
     );
   }
 

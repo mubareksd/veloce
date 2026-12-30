@@ -18,17 +18,23 @@ class OverpassAmenityDataSource implements AmenityDataSource {
     'https://overpass.kumi.systems/api/interpreter',
   ];
 
+  /// Fuel brands in Ethiopia, used to find stations mapped without an amenity.
+  static const _fuelBrands =
+      'Total|NOC|OLA|Yetebaberut|Gomeju|Kobil|TAF|Dalol|Global|Nile|Hambissa|'
+      'Wodaj|Tulu|OiLibya|Horizon';
+
   String _buildQuery(AmenitySearchBounds bounds) {
     final south = bounds.south.toStringAsFixed(5);
     final west = bounds.west.toStringAsFixed(5);
     final north = bounds.north.toStringAsFixed(5);
     final east = bounds.east.toStringAsFixed(5);
+    final box = '$south,$west,$north,$east';
 
     return '''
 [out:json][timeout:60];
 (
-  nwr["amenity"~"fuel|charging_station|parking|car_wash"]($south,$west,$north,$east);
-  nwr["brand"~"Total|NOC|OLA|Yetebaberut|Gomeju|Kobil|TAF|Dalol|Global|Nile|Hambissa|Wodaj|Tulu|OiLibya|Horizon"]($south,$west,$north,$east);
+  nwr["amenity"~"^(fuel|charging_station|parking|car_wash)\$"]($box);
+  nwr["brand"~"$_fuelBrands"][!"amenity"][!"shop"][!"tourism"][!"office"]($box);
 );
 out center;
 ''';
@@ -52,34 +58,36 @@ out center;
           ),
         );
 
-        if (response.statusCode == 200) {
-          final rawData = response.data;
-          final data = rawData is String
-              ? jsonDecode(rawData) as Map<String, dynamic>
-              : rawData as Map<String, dynamic>;
-          final elements = data['elements'] as List<dynamic>? ?? [];
+        final rawData = response.data;
+        final data =
+            (rawData is String ? jsonDecode(rawData) : rawData)
+                as Map<String, dynamic>;
 
-          final amenities = elements
-              .whereType<Map<String, dynamic>>()
-              .map((element) {
-                try {
-                  return AmenityModel.fromJson(element);
-                } catch (_) {
-                  return null;
-                }
-              })
-              .whereType<AmenityModel>()
-              .toList();
-
-          if (amenities.isNotEmpty) {
-            return amenities;
-          }
+        // Overpass reports a query that timed out or ran out of memory as a
+        // 200 with a remark and incomplete elements.
+        final remark = data['remark'];
+        if (remark is String && remark.contains('error')) {
+          throw FormatException('Overpass: $remark');
         }
-      } catch (error) {
+
+        return (data['elements'] as List<dynamic>? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(_tryParse)
+            .whereType<AmenityModel>()
+            .toList();
+      } on Object catch (error) {
         lastError = error;
       }
     }
 
     throw Exception('Error fetching amenities: $lastError');
+  }
+
+  AmenityModel? _tryParse(Map<String, dynamic> element) {
+    try {
+      return AmenityModel.fromJson(element);
+    } on Object {
+      return null;
+    }
   }
 }

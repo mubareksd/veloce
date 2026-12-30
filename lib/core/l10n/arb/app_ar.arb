@@ -38,5 +38,29 @@
     "placeholders": {
       "error": {}
     }
-  }
+  },
+  "amenityFuel": "محطات الوقود",
+  "amenityParking": "مواقف السيارات",
+  "amenityCarWash": "غسيل السيارات",
+  "amenityCharging": "محطات الشحن",
+  "amenityDetails": "تفاصيل المكان",
+  "amenitiesLoadFailed": "تعذر تحميل الأماكن. تحقق من الاتصال وحرّك الخريطة للمحاولة مرة أخرى.",
+  "zoomInHint": "قرّب الخريطة لعرض الأماكن",
+  "providerLabel": "المزوّد",
+  "typeLabel": "النوع",
+  "locationLabel": "الموقع",
+  "providesLabel": "الخدمات المتوفرة",
+  "unknownLabel": "غير معروف",
+  "navigateLabel": "الاتجاهات",
+  "routingLabel": "جارٍ البحث عن مسار...",
+  "routeReady": "المسار جاهز: {distance} كم",
+  "@routeReady": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeFailed": "تعذر العثور على مسار. حاول مرة أخرى.",
+  "clearRoute": "مسح المسار"
 }

@@ -24,7 +24,8 @@ class GraphHopperRoutingDataSource implements RoutingDataSource {
   }) async {
     if (apiKey.isEmpty) {
       throw Exception(
-        'GraphHopper API key is missing. Pass --dart-define=GRAPHHOPPER_API_KEY=...',
+        'GraphHopper API key is missing. '
+        'Pass --dart-define=GRAPHHOPPER_API_KEY=...',
       );
     }
 
@@ -58,9 +59,9 @@ class GraphHopperRoutingDataSource implements RoutingDataSource {
     final timeMs = (path['time'] as num?)?.toInt() ?? 0;
 
     final pointsData =
-        ((path['points'] as Map<String, dynamic>?)?['coordinates']
+        (path['points'] as Map<String, dynamic>?)?['coordinates']
             as List<dynamic>? ??
-        []);
+        [];
 
     final points = pointsData
         .whereType<List<dynamic>>()

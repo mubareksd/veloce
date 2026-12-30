@@ -43,35 +43,29 @@ class SettingsDialog extends StatelessWidget {
           l10n.themeLabel,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        RadioListTile<ThemeMode>(
-          value: ThemeMode.system,
+        RadioGroup<ThemeMode>(
           groupValue: selectedThemeMode,
-          title: Text(l10n.themeSystem),
           onChanged: (value) {
             if (value != null) {
               onThemeChanged(value);
             }
           },
-        ),
-        RadioListTile<ThemeMode>(
-          value: ThemeMode.light,
-          groupValue: selectedThemeMode,
-          title: Text(l10n.themeLight),
-          onChanged: (value) {
-            if (value != null) {
-              onThemeChanged(value);
-            }
-          },
-        ),
-        RadioListTile<ThemeMode>(
-          value: ThemeMode.dark,
-          groupValue: selectedThemeMode,
-          title: Text(l10n.themeDark),
-          onChanged: (value) {
-            if (value != null) {
-              onThemeChanged(value);
-            }
-          },
+          child: Column(
+            children: [
+              RadioListTile<ThemeMode>(
+                value: ThemeMode.system,
+                title: Text(l10n.themeSystem),
+              ),
+              RadioListTile<ThemeMode>(
+                value: ThemeMode.light,
+                title: Text(l10n.themeLight),
+              ),
+              RadioListTile<ThemeMode>(
+                value: ThemeMode.dark,
+                title: Text(l10n.themeDark),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         Text(
@@ -80,7 +74,7 @@ class SettingsDialog extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<Locale>(
-          value: selectedLocale,
+          initialValue: selectedLocale,
           items: _languageOptions
               .map(
                 (option) => DropdownMenuItem<Locale>(

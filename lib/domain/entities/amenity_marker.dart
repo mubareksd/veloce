@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
+@immutable
 class AmenityMarker {
   const AmenityMarker({
     required this.location,

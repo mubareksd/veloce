@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/domain/entities/amenity_marker.dart';
 import 'package:veloce/presentation/utils/amenity_utils.dart';
 import 'package:veloce/presentation/utils/extensions.dart';
@@ -9,9 +10,12 @@ class AmenityMarkerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = amenity.provider ?? 'Unknown provider';
+    final l10n = context.l10n;
+    final type = AmenityUtils.getDisplayName(amenity.type, l10n);
+    final name = amenity.name ?? l10n.unknownLabel;
+    final provider = amenity.provider ?? l10n.unknownLabel;
     return Tooltip(
-      message: '${amenity.type}: ${amenity.name ?? "N/A"}\n$provider',
+      message: '$type: $name\n$provider',
       child: Container(
         decoration: BoxDecoration(
           color: AmenityUtils.getColorByType(amenity.type, context.colorScheme),
