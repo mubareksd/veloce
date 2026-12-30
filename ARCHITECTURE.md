@@ -2,80 +2,48 @@
 
 ## File Organization
 
-### Domain Layer (Business Logic)
-```
-lib/domain/
-├── entities/
-│   └── amenity_marker.dart          # Core business entity
-└── repositories/
-    └── amenity_repository.dart      # Interface/contract
-```
-
-### Data Layer (Implementation)
-```
-lib/data/
-├── datasources/
-│   └── amenity_datasource.dart      # API client (abstract + concrete)
-├── models/
-│   └── amenity_model.dart          # API model with parsing
-└── repositories/
-    └── amenity_repository_impl.dart # Repository implementation
-```
-
-### Presentation Layer (UI)
-```
-lib/presentation/
-├── pages/
-│   └── map_page.dart               # Main map screen
-├── widgets/
-│   ├── filter_dialog.dart
-│   ├── layers_dialog.dart
-│   ├── amenity_marker_widget.dart
-│   └── map_control_buttons.dart
-├── state/
-│   └── map_state_manager.dart      # State container
-├── theme/
-│   └── app_theme.dart              # Theme definitions
-├── config/
-│   └── responsive_config.dart      # Responsive setup
-└── utils/
-    ├── extensions.dart             # BuildContext helpers
-    └── amenity_utils.dart          # Amenity utilities
-```
-
-### Core/Services Layer
-```
-lib/core/
-├── constants/
-│   └── map_constants.dart          # App constants
-└── services/
-    ├── service_locator.dart        # Dependency injection
-    └── location_service.dart       # Location abstraction
-```
-
-### Entry Point
 ```
 lib/
-└── main.dart                       # App initialization
+├── main.dart            # App setup: theme, languages, responsive layout
+├── core/
+│   ├── constants/       # Map defaults, tile URLs, credits
+│   ├── l10n/            # Translations (arb files, generated code)
+│   ├── localizations/   # Flutter's own texts for languages it does not ship
+│   └── services/        # Dependency injection and location access
+├── domain/
+│   ├── entities/        # AmenityMarker, AmenitySearchBounds, RouteResult
+│   └── repositories/    # Interfaces
+├── data/
+│   ├── datasources/     # Overpass, GraphHopper and the sqflite cache
+│   ├── models/          # API parsing
+│   └── repositories/    # Implementations
+└── presentation/
+    ├── bloc/            # MapBloc and AppSettingsBloc
+    ├── pages/           # Splash and map
+    └── widgets/, theme/, config/, utils/
 ```
 
 ## Dependency Flow
 
 ```
-main.dart
-    │
-    └─> MyApp (Theme & Responsive setup)
-            │
-            └─> MapPage (Presentation Layer)
-                    │
-                    ├─> MapStateManager (State)
-                    │       └─> AmenityRepository (Domain)
-                    │               └─> AmenityRepositoryImpl (Data)
-                    │                   └─> OverpassAmenityDataSource
-                    │
-                    └─> Widgets (UI Components)
-                            └─> Extensions & Utils
+MapPage ──> MapBloc ──> AmenityRepository ──> OverpassAmenityDataSource
+   │                                     └──> SqfliteOfflinePoiDataSource
+   ├──────> RoutingRepository ──────────────> GraphHopperRoutingDataSource
+   └──────> LocationService
+
+MyApp ────> AppSettingsBloc ──> SharedPreferences
 ```
+
+## How Places Load
+
+1. When the map settles, `MapPage` asks `MapBloc` for the visible bounds. It
+   does not ask when zoomed out too far.
+2. `MapBloc` runs one request at a time. If the map moves meanwhile, only the
+   latest view is loaded next.
+3. `AmenityRepositoryImpl` uses the cache when one download from the last 7 days
+   covers the whole view. Otherwise it downloads a slightly larger area and
+   replaces what was cached there.
+4. If the download fails, older cached places are shown when there are any.
 
 ## Key Principles Applied
 
