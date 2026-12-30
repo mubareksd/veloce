@@ -15,30 +15,33 @@ final GetIt getIt = GetIt.instance;
 void setupServiceLocator() {
   const graphHopperApiKey = String.fromEnvironment('GRAPHHOPPER_API_KEY');
 
-  getIt.registerLazySingleton<Dio>(() => Dio());
-  getIt.registerLazySingleton<AmenityDataSource>(
-    () => OverpassAmenityDataSource(dio: getIt<Dio>()),
-  );
-  getIt.registerLazySingleton<OfflinePoiDataSource>(
-    SqfliteOfflinePoiDataSource.new,
-  );
-  getIt.registerLazySingleton<AmenityRepository>(
-    () => AmenityRepositoryImpl(
-      dataSource: getIt<AmenityDataSource>(),
-      offlineDataSource: getIt<OfflinePoiDataSource>(),
-    ),
-  );
-  getIt.registerLazySingleton<RoutingDataSource>(
-    () => GraphHopperRoutingDataSource(
-      dio: getIt<Dio>(),
-      apiKey: graphHopperApiKey,
-    ),
-  );
-  getIt.registerLazySingleton<RoutingRepository>(
-    () => RoutingRepositoryImpl(dataSource: getIt<RoutingDataSource>()),
-  );
-  getIt.registerFactory<MapBloc>(
-    () => MapBloc(amenityRepository: getIt<AmenityRepository>()),
-  );
-  getIt.registerFactory<AppSettingsBloc>(AppSettingsBloc.new);
+  getIt
+    ..registerLazySingleton<Dio>(
+      () => Dio(BaseOptions(connectTimeout: const Duration(seconds: 10))),
+    )
+    ..registerLazySingleton<AmenityDataSource>(
+      () => OverpassAmenityDataSource(dio: getIt<Dio>()),
+    )
+    ..registerLazySingleton<OfflinePoiDataSource>(
+      SqfliteOfflinePoiDataSource.new,
+    )
+    ..registerLazySingleton<AmenityRepository>(
+      () => AmenityRepositoryImpl(
+        dataSource: getIt<AmenityDataSource>(),
+        offlineDataSource: getIt<OfflinePoiDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<RoutingDataSource>(
+      () => GraphHopperRoutingDataSource(
+        dio: getIt<Dio>(),
+        apiKey: graphHopperApiKey,
+      ),
+    )
+    ..registerLazySingleton<RoutingRepository>(
+      () => RoutingRepositoryImpl(dataSource: getIt<RoutingDataSource>()),
+    )
+    ..registerFactory<MapBloc>(
+      () => MapBloc(amenityRepository: getIt<AmenityRepository>()),
+    )
+    ..registerFactory<AppSettingsBloc>(AppSettingsBloc.new);
 }

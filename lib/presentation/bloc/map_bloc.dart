@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:veloce/domain/entities/amenity_search_bounds.dart';
 import 'package:veloce/domain/repositories/amenity_repository.dart';
 import 'package:veloce/presentation/bloc/map_event.dart';
 import 'package:veloce/presentation/bloc/map_state.dart';
@@ -28,6 +29,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
 
   final AmenityRepository _amenityRepository;
   bool _isFetching = false;
+  AmenitySearchBounds? _pendingBounds;
 
   Future<void> _onPreferencesLoadRequested(
     MapPreferencesLoadRequested event,
@@ -38,7 +40,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     final savedIsSatellite = prefs.getBool(_isSatelliteKey) ?? false;
     final savedTypes = prefs.getStringList(_visibleAmenityTypesKey);
 
-    final visibleTypes = savedTypes == null || savedTypes.isEmpty
+    final visibleTypes = savedTypes == null
         ? _defaultAmenityTypes
         : savedTypes.toSet();
 
@@ -55,22 +57,28 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     MapAmenitiesFetchRequested event,
     Emitter<MapState> emit,
   ) async {
+    // One request at a time. If the map moves meanwhile, only the latest view
+    // is loaded next.
+    _pendingBounds = event.bounds;
     if (_isFetching) return;
     _isFetching = true;
-    emit(state.copyWith(isLoading: true, error: null));
-    try {
-      final amenities = await _amenityRepository.fetchAmenities(event.bounds);
-      emit(state.copyWith(amenities: amenities, isLoading: false));
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          error: 'Failed to fetch amenities: $e',
-        ),
-      );
-    } finally {
-      _isFetching = false;
+    emit(state.copyWith(isLoading: true, error: () => null));
+
+    String? error;
+    while (_pendingBounds != null && !isClosed) {
+      final bounds = _pendingBounds!;
+      _pendingBounds = null;
+      try {
+        final amenities = await _amenityRepository.fetchAmenities(bounds);
+        error = null;
+        emit(state.copyWith(amenities: amenities));
+      } on Object catch (e) {
+        error = '$e';
+      }
     }
+
+    _isFetching = false;
+    emit(state.copyWith(isLoading: false, error: () => error));
   }
 
   void _onUserLocationUpdated(
