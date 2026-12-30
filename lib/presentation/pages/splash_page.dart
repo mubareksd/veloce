@@ -30,16 +30,16 @@ class _SplashPageState extends State<SplashPage>
       curve: Curves.easeInOut,
     );
 
-    _controller.forward();
+    unawaited(_controller.forward());
 
     _timer = Timer(const Duration(seconds: 2), () {
       if (!mounted) {
         return;
       }
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => const MapPage(),
+      unawaited(
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const MapPage()),
         ),
       );
     });

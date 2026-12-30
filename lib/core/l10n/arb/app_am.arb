@@ -38,5 +38,29 @@
     "placeholders": {
       "error": {}
     }
-  }
+  },
+  "amenityFuel": "ነዳጅ ማደያዎች",
+  "amenityParking": "የመኪና ማቆሚያ",
+  "amenityCarWash": "የመኪና እጥበት",
+  "amenityCharging": "የኤሌክትሪክ መሙያ ጣቢያዎች",
+  "amenityDetails": "የቦታው ዝርዝር",
+  "amenitiesLoadFailed": "ቦታዎችን መጫን አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ለመሞከር ካርታውን ያንቀሳቅሱ።",
+  "zoomInHint": "ቦታዎችን ለማየት ያጉሉ",
+  "providerLabel": "አቅራቢ",
+  "typeLabel": "ዓይነት",
+  "locationLabel": "አካባቢ",
+  "providesLabel": "የሚሰጣቸው አገልግሎቶች",
+  "unknownLabel": "ያልታወቀ",
+  "navigateLabel": "አቅጣጫ አሳይ",
+  "routingLabel": "መንገድ በመፈለግ ላይ...",
+  "routeReady": "መንገዱ ዝግጁ ነው፦ {distance} ኪ.ሜ",
+  "@routeReady": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeFailed": "መንገድ ማግኘት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "clearRoute": "መንገዱን አጥፋ"
 }

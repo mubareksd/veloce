@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:veloce/core/constants/map_constants.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 import 'package:veloce/presentation/utils/amenity_utils.dart';
 
 class FilterDialog extends StatelessWidget {
@@ -8,7 +10,7 @@ class FilterDialog extends StatelessWidget {
     super.key,
   });
   final Set<String> visibleAmenityTypes;
-  final Function(String) onAmenityTypeToggled;
+  final ValueChanged<String> onAmenityTypeToggled;
 
   @override
   Widget build(BuildContext context) {
@@ -17,16 +19,11 @@ class FilterDialog extends StatelessWidget {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final type in ['fuel', 'parking', 'car_wash', 'charging_station'])
+        for (final type in MapConstants.amenityTypes)
           CheckboxListTile(
-            title: Text(AmenityUtils.getDisplayName(type)),
+            title: Text(AmenityUtils.getDisplayName(type, context.l10n)),
             value: visibleAmenityTypes.contains(type),
-            onChanged: (value) {
-              onAmenityTypeToggled(type);
-              if (isMobile) {
-                Navigator.of(context).pop();
-              }
-            },
+            onChanged: (_) => onAmenityTypeToggled(type),
           ),
       ],
     );

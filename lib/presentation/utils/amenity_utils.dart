@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:veloce/core/l10n/l10n.dart';
 
 class AmenityUtils {
   static Color getColorByType(String type, ColorScheme colorScheme) {
@@ -31,16 +32,16 @@ class AmenityUtils {
     }
   }
 
-  static String getDisplayName(String type) {
+  static String getDisplayName(String type, AppLocalizations l10n) {
     switch (type) {
       case 'fuel':
-        return 'Fuel Stations';
+        return l10n.amenityFuel;
       case 'parking':
-        return 'Parking';
+        return l10n.amenityParking;
       case 'car_wash':
-        return 'Car Wash';
+        return l10n.amenityCarWash;
       case 'charging_station':
-        return 'Charging Stations';
+        return l10n.amenityCharging;
       default:
         return type;
     }

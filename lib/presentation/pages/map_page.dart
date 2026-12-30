@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -51,8 +52,8 @@ class _MapView extends StatefulWidget {
 }
 
 class _MapViewState extends State<_MapView> {
-  static const double _movingEnterThresholdKmh = 2.0;
-  static const double _movingExitThresholdKmh = 1.0;
+  static const double _movingEnterThresholdKmh = 2;
+  static const double _movingExitThresholdKmh = 1;
   static const int _samplesToConfirmMoving = 3;
   static const int _samplesToConfirmStationary = 3;
 
@@ -138,9 +139,13 @@ class _MapViewState extends State<_MapView> {
     return 0;
   }
 
-  Future<void> _startLocationTracking() async {
-    final isServiceEnabled = await _locationService.isLocationServiceEnabled();
-    if (!isServiceEnabled) return;
+  /// Asks for location access if needed. Returns why it is unavailable, or null
+  /// when it can be used.
+  Future<String?> _requestLocationAccess() async {
+    final l10n = context.l10n;
+    if (!await _locationService.isLocationServiceEnabled()) {
+      return l10n.locationServicesDisabled;
+    }
 
     var permission = await _locationService.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -149,8 +154,21 @@ class _MapViewState extends State<_MapView> {
 
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      return;
+      return l10n.locationPermissionRequired;
     }
+    return null;
+  }
+
+  Future<void> _startLocationTracking() async {
+    try {
+      if (await _requestLocationAccess() == null) _listenToLocation();
+    } on Object catch (error) {
+      log('Could not start location tracking', error: error);
+    }
+  }
+
+  void _listenToLocation() {
+    if (!mounted || _locationSubscription != null) return;
 
     _locationSubscription =
         Geolocator.getPositionStream(
@@ -177,7 +195,14 @@ class _MapViewState extends State<_MapView> {
               _currentSpeedKmh = _filteredSpeedKmh(position);
             }
           });
-        });
+        }, onError: _handleLocationStreamError);
+  }
+
+  void _handleLocationStreamError(Object error) {
+    log('Location tracking stopped', error: error);
+    // Drop the stream so that the locate button can start it again.
+    unawaited(_locationSubscription?.cancel());
+    _locationSubscription = null;
   }
 
   AmenitySearchBounds _searchBoundsFromCamera(MapCamera camera) {
@@ -191,10 +216,10 @@ class _MapViewState extends State<_MapView> {
   }
 
   void _scheduleAmenitiesFetch(AmenitySearchBounds bounds) {
-    final cacheKey = bounds.cacheKey;
-    if (_lastSearchKey == cacheKey) return;
-
     _amenitySearchDebounce?.cancel();
+    if (_currentZoom < MapConstants.minAmenityZoom) return;
+    if (_lastSearchKey == bounds.cacheKey) return;
+
     _amenitySearchDebounce = Timer(const Duration(milliseconds: 450), () {
       _lastSearchKey = bounds.cacheKey;
       if (mounted) {
@@ -205,29 +230,22 @@ class _MapViewState extends State<_MapView> {
 
   Future<void> _handleLocate() async {
     final l10n = context.l10n;
-    final isServiceEnabled = await _locationService.isLocationServiceEnabled();
-    if (!isServiceEnabled) {
-      _showMessage(l10n.locationServicesDisabled);
-      return;
-    }
-
-    var permission = await _locationService.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await _locationService.requestPermission();
-    }
-
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      _showMessage(l10n.locationPermissionRequired);
-      return;
-    }
-
     try {
+      final problem = await _requestLocationAccess();
+      if (problem != null) {
+        _showMessage(problem);
+        return;
+      }
+      _listenToLocation();
+
       final location = await _locationService.getCurrentLocation();
       if (!mounted) return;
       context.read<MapBloc>().add(MapUserLocationUpdated(location));
-      _mapController.move(location, MapConstants.defaultZoom);
-    } catch (e) {
+      _mapController.move(
+        location,
+        math.max(_mapController.camera.zoom, MapConstants.defaultZoom),
+      );
+    } on Object catch (e) {
       _showMessage(l10n.failedToGetLocation('$e'));
     }
   }
@@ -247,246 +265,20 @@ class _MapViewState extends State<_MapView> {
     _mapController.rotate((camera.rotation + 45) % 360);
   }
 
-  void _handleFilterDialog() {
-    final bloc = context.read<MapBloc>();
-    final isMobile = MediaQuery.of(context).size.width < 600;
-    final isRTL = Directionality.of(context) == TextDirection.rtl;
+  /// Shows [builder] as a dialog on phones and a side panel on wider screens.
+  void _showPanel({required String label, required WidgetBuilder builder}) {
+    if (MediaQuery.sizeOf(context).width < 600) {
+      unawaited(showDialog<void>(context: context, builder: builder));
+      return;
+    }
 
-    if (isMobile) {
-      showDialog<void>(
-        context: context,
-        builder: (_) => FilterDialog(
-          visibleAmenityTypes: bloc.state.visibleAmenityTypes,
-          onAmenityTypeToggled: (type) => bloc.add(MapAmenityTypeToggled(type)),
-        ),
-      );
-    } else {
+    final isRTL = Directionality.of(context) == TextDirection.rtl;
+    unawaited(
       showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
-        barrierLabel: 'Filter Dialog',
-        pageBuilder: (_, __, ___) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Align(
-              alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
-              child: FilterDialog(
-                visibleAmenityTypes: bloc.state.visibleAmenityTypes,
-                onAmenityTypeToggled: (type) =>
-                    bloc.add(MapAmenityTypeToggled(type)),
-              ),
-            ),
-          ),
-        ),
-        transitionBuilder: (_, anim1, __, child) => SlideTransition(
-          position: Tween<Offset>(
-            begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
-            end: Offset.zero,
-          ).animate(anim1),
-          child: child,
-        ),
-      );
-    }
-  }
-
-  void _handleLayersDialog() {
-    final bloc = context.read<MapBloc>();
-    final isMobile = MediaQuery.of(context).size.width < 600;
-    final isRTL = Directionality.of(context) == TextDirection.rtl;
-
-    void setLight() {
-      bloc
-        ..add(const MapDarkModeSet(isDark: false))
-        ..add(const MapSatelliteModeSet(satellite: false));
-    }
-
-    void setDark() {
-      bloc
-        ..add(const MapDarkModeSet(isDark: true))
-        ..add(const MapSatelliteModeSet(satellite: false));
-    }
-
-    void setSatellite() => bloc.add(const MapSatelliteModeSet(satellite: true));
-
-    if (isMobile) {
-      showDialog<void>(
-        context: context,
-        builder: (_) => LayersDialog(
-          onLightTap: setLight,
-          onDarkTap: setDark,
-          onSatelliteTap: setSatellite,
-        ),
-      );
-    } else {
-      showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        barrierLabel: 'Layers Dialog',
-        pageBuilder: (_, __, ___) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Align(
-              alignment: isRTL ? Alignment.centerLeft : Alignment.centerRight,
-              child: LayersDialog(
-                onLightTap: setLight,
-                onDarkTap: setDark,
-                onSatelliteTap: setSatellite,
-              ),
-            ),
-          ),
-        ),
-        transitionBuilder: (_, anim1, __, child) => SlideTransition(
-          position: Tween<Offset>(
-            begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
-            end: Offset.zero,
-          ).animate(anim1),
-          child: child,
-        ),
-      );
-    }
-  }
-
-  void _showAmenityInfoDialog(AmenityMarker amenity, MapState state) {
-    final provider = amenity.provider;
-    final relatedAmenities = provider == null || provider.trim().isEmpty
-        ? <AmenityMarker>[amenity]
-        : state.amenities.where((item) => item.provider == provider).toList();
-
-    final providedKinds =
-        relatedAmenities
-            .map((item) => AmenityUtils.getDisplayName(item.type))
-            .toSet()
-            .toList()
-          ..sort();
-
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(amenity.name ?? provider ?? 'Amenity details'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Provider: ${provider ?? 'Unknown'}'),
-            const SizedBox(height: 8),
-            Text('Type: ${AmenityUtils.getDisplayName(amenity.type)}'),
-            const SizedBox(height: 8),
-            Text(
-              'Location: ${amenity.location.latitude.toStringAsFixed(5)}, ${amenity.location.longitude.toStringAsFixed(5)}',
-            ),
-            const SizedBox(height: 12),
-            const Text('Provides:'),
-            const SizedBox(height: 6),
-            for (final kind in providedKinds) Text('- $kind'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: _isRouting
-                ? null
-                : () {
-                    Navigator.of(context).pop();
-                    unawaited(_navigateToAmenity(amenity, state));
-                  },
-            child: Text(_isRouting ? 'Routing...' : 'Navigate'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(this.context.l10n.closeLabel),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _navigateToAmenity(AmenityMarker amenity, MapState state) async {
-    setState(() {
-      _isRouting = true;
-    });
-
-    try {
-      var start = state.userLocation;
-      if (start == null) {
-        final isServiceEnabled = await _locationService
-            .isLocationServiceEnabled();
-        if (!isServiceEnabled) {
-          _showMessage('Location services are disabled.');
-          return;
-        }
-
-        var permission = await _locationService.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await _locationService.requestPermission();
-        }
-
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          _showMessage('Location permission is required for navigation.');
-          return;
-        }
-
-        start = await _locationService.getCurrentLocation();
-        if (mounted) {
-          context.read<MapBloc>().add(MapUserLocationUpdated(start));
-        }
-      }
-
-      final route = await getIt<RoutingRepository>().fetchRoute(
-        start: start,
-        end: amenity.location,
-      );
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _activeRoute = route;
-      });
-
-      _mapController.move(amenity.location, 14);
-      _showMessage(
-        'Route ready: ${(route.distanceMeters / 1000).toStringAsFixed(1)} km',
-      );
-    } catch (error) {
-      _showMessage('Failed to build route: $error');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isRouting = false;
-        });
-      }
-    }
-  }
-
-  void _handleSettingsDialog() {
-    final isMobile = MediaQuery.of(context).size.width < 600;
-    final isRTL = Directionality.of(context) == TextDirection.rtl;
-    final builder = (BuildContext dialogContext) {
-      return BlocBuilder<AppSettingsBloc, AppSettingsState>(
-        builder: (context, state) {
-          return SettingsDialog(
-            selectedThemeMode: state.themeMode,
-            selectedLocale: state.locale,
-            onThemeChanged: (themeMode) {
-              context.read<AppSettingsBloc>().add(AppThemeChanged(themeMode));
-            },
-            onLocaleChanged: (locale) {
-              context.read<AppSettingsBloc>().add(AppLocaleChanged(locale));
-            },
-          );
-        },
-      );
-    };
-
-    if (isMobile) {
-      showDialog<void>(context: context, builder: builder);
-    } else {
-      showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        barrierLabel: context.l10n.settingsLabel,
-        pageBuilder: (_, __, ___) => SafeArea(
+        barrierLabel: label,
+        pageBuilder: (context, _, _) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Align(
@@ -495,15 +287,171 @@ class _MapViewState extends State<_MapView> {
             ),
           ),
         ),
-        transitionBuilder: (_, anim1, __, child) => SlideTransition(
+        transitionBuilder: (_, animation, _, child) => SlideTransition(
           position: Tween<Offset>(
             begin: isRTL ? const Offset(-1, 0) : const Offset(1, 0),
             end: Offset.zero,
-          ).animate(anim1),
+          ).animate(animation),
           child: child,
         ),
+      ),
+    );
+  }
+
+  void _handleFilterDialog() {
+    final bloc = context.read<MapBloc>();
+    _showPanel(
+      label: context.l10n.filterLabel,
+      builder: (_) => BlocBuilder<MapBloc, MapState>(
+        bloc: bloc,
+        builder: (_, state) => FilterDialog(
+          visibleAmenityTypes: state.visibleAmenityTypes,
+          onAmenityTypeToggled: (type) => bloc.add(MapAmenityTypeToggled(type)),
+        ),
+      ),
+    );
+  }
+
+  void _handleLayersDialog() {
+    final bloc = context.read<MapBloc>();
+    _showPanel(
+      label: context.l10n.layersLabel,
+      builder: (_) => LayersDialog(
+        onLightTap: () => bloc
+          ..add(const MapDarkModeSet(isDark: false))
+          ..add(const MapSatelliteModeSet(satellite: false)),
+        onDarkTap: () => bloc
+          ..add(const MapDarkModeSet(isDark: true))
+          ..add(const MapSatelliteModeSet(satellite: false)),
+        onSatelliteTap: () =>
+            bloc.add(const MapSatelliteModeSet(satellite: true)),
+      ),
+    );
+  }
+
+  void _showAmenityInfoDialog(AmenityMarker amenity, MapState state) {
+    final l10n = context.l10n;
+    final provider = amenity.provider;
+    final relatedAmenities = provider == null || provider.trim().isEmpty
+        ? <AmenityMarker>[amenity]
+        : state.amenities.where((item) => item.provider == provider).toList();
+
+    final providedKinds =
+        relatedAmenities
+            .map((item) => AmenityUtils.getDisplayName(item.type, l10n))
+            .toSet()
+            .toList()
+          ..sort();
+
+    final location =
+        '${amenity.location.latitude.toStringAsFixed(5)}, '
+        '${amenity.location.longitude.toStringAsFixed(5)}';
+
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(amenity.name ?? provider ?? l10n.amenityDetails),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${l10n.providerLabel}: ${provider ?? l10n.unknownLabel}'),
+              const SizedBox(height: 8),
+              Text(
+                '${l10n.typeLabel}: '
+                '${AmenityUtils.getDisplayName(amenity.type, l10n)}',
+              ),
+              const SizedBox(height: 8),
+              Text('${l10n.locationLabel}: $location'),
+              const SizedBox(height: 12),
+              Text('${l10n.providesLabel}:'),
+              const SizedBox(height: 6),
+              for (final kind in providedKinds) Text('- $kind'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: _isRouting
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      unawaited(_navigateToAmenity(amenity));
+                    },
+              child: Text(_isRouting ? l10n.routingLabel : l10n.navigateLabel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.closeLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _navigateToAmenity(AmenityMarker amenity) async {
+    final l10n = context.l10n;
+    final bloc = context.read<MapBloc>();
+    setState(() => _isRouting = true);
+
+    try {
+      var start = bloc.state.userLocation;
+      if (start == null) {
+        final problem = await _requestLocationAccess();
+        if (problem != null) {
+          _showMessage(problem);
+          return;
+        }
+        _listenToLocation();
+
+        start = await _locationService.getCurrentLocation();
+        if (!mounted) return;
+        bloc.add(MapUserLocationUpdated(start));
+      }
+
+      final route = await getIt<RoutingRepository>().fetchRoute(
+        start: start,
+        end: amenity.location,
       );
+      if (!mounted) return;
+
+      setState(() => _activeRoute = route);
+      _mapController.fitCamera(
+        CameraFit.coordinates(
+          coordinates: [start, amenity.location, ...route.points],
+          padding: const EdgeInsets.fromLTRB(48, 160, 72, 96),
+          maxZoom: 17,
+        ),
+      );
+      _showMessage(
+        l10n.routeReady((route.distanceMeters / 1000).toStringAsFixed(1)),
+      );
+    } on Object catch (error) {
+      log('Could not build a route', error: error);
+      _showMessage(l10n.routeFailed);
+    } finally {
+      if (mounted) setState(() => _isRouting = false);
     }
+  }
+
+  void _clearRoute() => setState(() => _activeRoute = null);
+
+  void _handleSettingsDialog() {
+    _showPanel(
+      label: context.l10n.settingsLabel,
+      builder: (_) => BlocBuilder<AppSettingsBloc, AppSettingsState>(
+        builder: (context, state) {
+          final bloc = context.read<AppSettingsBloc>();
+          return SettingsDialog(
+            selectedThemeMode: state.themeMode,
+            selectedLocale: state.locale,
+            onThemeChanged: (mode) => bloc.add(AppThemeChanged(mode)),
+            onLocaleChanged: (locale) => bloc.add(AppLocaleChanged(locale)),
+          );
+        },
+      ),
+    );
   }
 
   void _showMessage(String message) {
@@ -514,16 +462,18 @@ class _MapViewState extends State<_MapView> {
   }
 
   Future<void> _searchAndMoveMap(String query) async {
+    final l10n = context.l10n;
     final trimmedQuery = query.trim();
     if (trimmedQuery.isEmpty) {
-      _showMessage(context.l10n.enterSearchPrompt);
+      _showMessage(l10n.enterSearchPrompt);
       return;
     }
 
     try {
       final results = await locationFromAddress(trimmedQuery);
+      if (!mounted) return;
       if (results.isEmpty) {
-        _showMessage(context.l10n.searchNoResults(trimmedQuery));
+        _showMessage(l10n.searchNoResults(trimmedQuery));
         return;
       }
 
@@ -534,8 +484,10 @@ class _MapViewState extends State<_MapView> {
 
       _mapController.move(target, targetZoom);
       _scheduleAmenitiesFetch(_searchBoundsFromCamera(_mapController.camera));
-    } catch (error) {
-      _showMessage(context.l10n.searchFailed('$error'));
+    } on NoResultFoundException {
+      _showMessage(l10n.searchNoResults(trimmedQuery));
+    } on Object catch (error) {
+      _showMessage(l10n.searchFailed('$error'));
     }
   }
 
@@ -631,13 +583,22 @@ class _MapViewState extends State<_MapView> {
     return BlocConsumer<MapBloc, MapState>(
       listenWhen: (prev, curr) =>
           curr.error != null && curr.error != prev.error,
-      listener: (_, state) => _showMessage(state.error!),
+      listener: (context, state) {
+        log('Could not load places', error: state.error);
+        // Forget the failed view so that it is tried again.
+        _lastSearchKey = null;
+        _showMessage(context.l10n.amenitiesLoadFailed);
+      },
       builder: (context, state) {
         final tileUrl = state.satellite
             ? MapConstants.arcGisSatelliteUrl
             : state.isDark
             ? MapConstants.cartoDarkUrl
             : MapConstants.cartoLightUrl;
+
+        final isWide = ResponsiveBreakpoints.of(
+          context,
+        ).largerOrEqualTo(TABLET);
 
         return Scaffold(
           body: SafeArea(
@@ -667,7 +628,7 @@ class _MapViewState extends State<_MapView> {
                     TileLayer(
                       urlTemplate: tileUrl,
                       subdomains: const ['a', 'b', 'c', 'd'],
-                      userAgentPackageName: 'com.example.app',
+                      userAgentPackageName: MapConstants.userAgentPackageName,
                       tileBuilder: (context, tileWidget, _) =>
                           _TileLoadingPlaceholder(
                             baseColor:
@@ -702,7 +663,7 @@ class _MapViewState extends State<_MapView> {
                                   boxShadow: [
                                     BoxShadow(
                                       color: context.colorScheme.shadow
-                                          .withOpacity(0.35),
+                                          .withValues(alpha: 0.35),
                                       blurRadius: 8,
                                       offset: const Offset(0, 3),
                                     ),
@@ -720,42 +681,37 @@ class _MapViewState extends State<_MapView> {
                           ),
                       ],
                     ),
+                    _MapCredits(satellite: state.satellite),
                   ],
                 ),
 
-                if (ResponsiveBreakpoints.of(context).largerOrEqualTo(TABLET))
-                  Positioned(
-                    top: 20,
-                    left: 20,
-                    right: 400,
-                    child: Material(
-                      elevation: 4,
-                      borderRadius: BorderRadius.circular(10),
-                      child: TextField(
+                // Phones have no room beside the buttons, so search goes below.
+                Positioned(
+                  top: isWide ? 20 : 76,
+                  left: 20,
+                  right: isWide ? 400 : 20,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      _SearchField(
                         controller: _searchController,
-                        textInputAction: TextInputAction.search,
                         onSubmitted: _searchAndMoveMap,
-                        decoration: InputDecoration(
-                          hintText: context.l10n.searchHint,
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: IconButton(
-                            onPressed: _searchController.clear,
-                            icon: const Icon(Icons.clear),
-                          ),
-                          filled: true,
-                          fillColor: context.colorScheme.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
                       ),
-                    ),
+                      if (_currentZoom < MapConstants.minAmenityZoom)
+                        Chip(
+                          avatar: const Icon(Icons.zoom_in),
+                          label: Text(context.l10n.zoomInHint),
+                        ),
+                      if (_activeRoute != null)
+                        ActionChip(
+                          avatar: const Icon(Icons.close),
+                          label: Text(context.l10n.clearRoute),
+                          onPressed: _clearRoute,
+                        ),
+                    ],
                   ),
+                ),
                 MapControlButtons(
                   onZoomIn: _handleZoomIn,
                   onZoomOut: _handleZoomOut,
@@ -768,7 +724,7 @@ class _MapViewState extends State<_MapView> {
                 if (_isAndroidRuntime)
                   Positioned(
                     left: 20,
-                    bottom: 20,
+                    bottom: 28,
                     child: Material(
                       elevation: 3,
                       borderRadius: BorderRadius.circular(10),
@@ -801,9 +757,10 @@ class _MapViewState extends State<_MapView> {
                   ),
                 if (state.isLoading)
                   const Positioned(
-                    top: 24,
-                    left: 24,
-                    child: CircularProgressIndicator(),
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: LinearProgressIndicator(),
                   ),
               ],
             ),
@@ -816,7 +773,7 @@ class _MapViewState extends State<_MapView> {
   @override
   void dispose() {
     _amenitySearchDebounce?.cancel();
-    _locationSubscription?.cancel();
+    unawaited(_locationSubscription?.cancel());
     _searchController.dispose();
     _mapController.dispose();
     super.dispose();
@@ -827,6 +784,74 @@ class _AmenityCluster {
   const _AmenityCluster({required this.center, required this.amenities});
   final LatLng center;
   final List<AmenityMarker> amenities;
+}
+
+/// Credits that OpenStreetMap and the tile providers require on the map.
+class _MapCredits extends StatelessWidget {
+  const _MapCredits({required this.satellite});
+
+  final bool satellite;
+
+  @override
+  Widget build(BuildContext context) {
+    final credits = [
+      MapConstants.osmAttribution,
+      if (satellite)
+        MapConstants.esriAttribution
+      else
+        MapConstants.cartoAttribution,
+    ].join(' | ');
+
+    return Align(
+      alignment: Alignment.bottomLeft,
+      child: ColoredBox(
+        color: context.colorScheme.surface.withValues(alpha: 0.8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          child: Text(
+            credits,
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(fontSize: 11),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onSubmitted});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(10),
+      child: TextField(
+        controller: controller,
+        textInputAction: TextInputAction.search,
+        onSubmitted: onSubmitted,
+        decoration: InputDecoration(
+          hintText: context.l10n.searchHint,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: IconButton(
+            onPressed: controller.clear,
+            icon: const Icon(Icons.clear),
+          ),
+          filled: true,
+          fillColor: context.colorScheme.surface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
+          contentPadding: const EdgeInsets.all(12),
+        ),
+      ),
+    );
+  }
 }
 
 class _TileLoadingPlaceholder extends StatelessWidget {
@@ -853,9 +878,9 @@ class _TileLoadingPlaceholder extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [
                 baseColor,
-                stripeColor.withOpacity(0.85),
+                stripeColor.withValues(alpha: 0.85),
                 baseColor,
-                stripeColor.withOpacity(0.85),
+                stripeColor.withValues(alpha: 0.85),
                 baseColor,
               ],
               stops: const [0.0, 0.2, 0.4, 0.6, 1.0],

@@ -38,5 +38,29 @@
     "placeholders": {
       "error": {}
     }
-  }
+  },
+  "amenityFuel": "Fuel stations",
+  "amenityParking": "Parking",
+  "amenityCarWash": "Car wash",
+  "amenityCharging": "Charging stations",
+  "amenityDetails": "Place details",
+  "amenitiesLoadFailed": "Could not load places. Check your connection and move the map to try again.",
+  "zoomInHint": "Zoom in to see places",
+  "providerLabel": "Provider",
+  "typeLabel": "Type",
+  "locationLabel": "Location",
+  "providesLabel": "Provides",
+  "unknownLabel": "Unknown",
+  "navigateLabel": "Navigate",
+  "routingLabel": "Finding route...",
+  "routeReady": "Route ready: {distance} km",
+  "@routeReady": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeFailed": "Could not find a route. Please try again.",
+  "clearRoute": "Clear route"
 }
